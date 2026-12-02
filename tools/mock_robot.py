@@ -24,6 +24,7 @@ from typing import Any
 import requests
 from PIL import Image, ImageDraw
 from websockets.asyncio.server import ServerConnection, serve
+from websockets.exceptions import ConnectionClosed
 
 log = logging.getLogger("mock_robot")
 
@@ -55,6 +56,8 @@ class MockRobot:
                 elif op == "publish" and topic == "/patrol/command":
                     data = (message.get("msg") or {}).get("data", "{}")
                     await self.on_command(json.loads(data))
+        except ConnectionClosed:
+            pass  # the backend went away without a close frame (killed or restarted)
         finally:
             self.subscribers.discard(ws)
             log.info("client disconnected")

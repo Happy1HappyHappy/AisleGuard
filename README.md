@@ -35,6 +35,22 @@ Everything below runs on a laptop (macOS or Linux). `tools/mock_robot.py` speaks
 rosbridge protocol and behaves like `patrol_node`, so the backend runs exactly the code
 it runs with the real robot.
 
+One command starts the backend, the dashboard and the mock robot in one terminal, with
+each line tagged by its service (the first run also creates `.venv` and installs the
+packages). Ctrl-C stops all of them:
+
+```bash
+scripts/start.sh                 # opens http://localhost:5173
+```
+
+```bash
+scripts/start.sh --dock-off      # the mock's dock is marked off: try the dock check
+```
+
+`scripts/start.sh --help` lists the options (`--lan` to reach the dashboard from other
+devices, `--no-open`, and `--` to pass options to the mock robot). To run the parts by
+hand instead:
+
 ```bash
 python3.11 -m venv .venv
 .venv/bin/pip install -r backend/requirements.txt
@@ -141,7 +157,23 @@ source install/setup.bash
 
 ### 3. Start everything
 
-On the robot / ROS machine:
+On the robot / ROS machine, with the robot docked, start localization with the map,
+Nav2 and `patrol_node` + rosbridge in one terminal. Each waits until the one before it is
+active, and Ctrl-C stops them all (`--map` for another map, `--build` to `colcon build`
+first, `--no-nav` if Nav2 is already running):
+
+```bash
+scripts/robot.sh
+```
+
+On the laptop, start the backend and the dashboard pointed at the robot. The script works
+out the laptop address the robot uploads photos to (`--public-url` to set it yourself):
+
+```bash
+scripts/start.sh --robot <robot-ip>
+```
+
+By hand, the robot side is:
 
 ```bash
 ros2 launch turtlebot4_navigation localization.launch.py map:=$HOME/maps/floor.yaml
@@ -149,8 +181,8 @@ ros2 launch turtlebot4_navigation nav2.launch.py
 ros2 launch aisle_guard aisle_guard.launch.py rosbridge:=true
 ```
 
-On the laptop that runs the backend, point it at rosbridge and tell the robot how to
-reach the backend:
+and on the laptop, point the backend at rosbridge and tell the robot how to reach the
+backend:
 
 ```bash
 export AISLE_GUARD_ROSBRIDGE_URL=ws://<robot-ip>:9090
