@@ -28,6 +28,9 @@ class RunContext:
     checkpoint_id: Optional[int] = None
     # Result of the dock check before undocking (dock_check.DockCheckResult.as_detail()).
     dock_check: Optional[Dict[str, Any]] = None
+    # False while the robot is still on the dock it started on (or has not moved at all):
+    # a cancel then leaves it where it is instead of "returning" to the dock.
+    away_from_dock: bool = False
 
     @property
     def total(self) -> int:

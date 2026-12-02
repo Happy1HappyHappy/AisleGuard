@@ -24,6 +24,7 @@ import numpy as np
 import rclpy
 import tf2_ros
 from geometry_msgs.msg import PoseStamped
+from lifecycle_msgs.srv import GetState
 from nav_msgs.msg import OccupancyGrid
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.callback_groups import ReentrantCallbackGroup
@@ -44,6 +45,7 @@ from aisle_guard.dock_check import (CORRECTED, FAILED as DOCK_FAILED, DockCheckP
                                     DockCheckResult, check_dock, pose_from_matrix)
 from aisle_guard.geometry import (apply_transform_2d, invert_transform, quaternion_to_yaw,
                                   transform_matrix, yaw_to_quaternion)
+from aisle_guard.nav2_wait import Nav2NotReady, WaitStep, wait_for_steps
 from aisle_guard.lidar_check import (CLEAR, OBSTRUCTED, SlidingWindowFilter, count_in_area,
                                      scan_to_points)
 from aisle_guard.visual_check import (DepthProcessor, decode_color, decode_depth,
@@ -54,6 +56,11 @@ try:
 except ImportError:  # pragma: no cover - checked at runtime
     BasicNavigator = None
     TaskResult = None
+
+try:
+    from irobot_create_msgs.msg import DockStatus
+except ImportError:  # pragma: no cover - only on a TurtleBot / Create 3
+    DockStatus = None
 
 try:
     from turtlebot4_navigation.turtlebot4_navigator import TurtleBot4Navigator
@@ -72,6 +79,7 @@ PARAM_DEFAULTS: Dict[str, Any] = {
     'depth_topic': '/oakd/stereo/image_raw',
     'depth_info_topic': '/oakd/stereo/camera_info',
     'map_topic': '/map',
+    'dock_status_topic': '/dock_status',
     # frames / TF
     'map_frame': 'map',
     'base_frame': 'base_link',
@@ -95,6 +103,7 @@ PARAM_DEFAULTS: Dict[str, Any] = {
     'dock_check_ok_yaw_deg': 5.0,
     'dock_check_scan_wait_s': 3.0,
     'wait_for_nav2': True,
+    'nav2_wait_timeout': 90.0,   # s for AMCL + Nav2 to be up at the start of a run
     'localizer': 'amcl',
     # safe area
     'default_margin': 0.12,
@@ -208,6 +217,19 @@ class PatrolNode(Node):
                                  durability=DurabilityPolicy.TRANSIENT_LOCAL)
             self.create_subscription(OccupancyGrid, p.map_topic, self._on_map, map_qos,
                                      callback_group=self._cb)
+        # Docked state. On Jazzy the TurtleBot publishes /dock_status only when it changes,
+        # latched (transient local), which TurtleBot4Navigator's volatile subscription never
+        # receives while the robot sits on the dock (getDockedStatus() then waits forever).
+        # A latched subscription gets it; a best-effort one covers a robot that publishes
+        # it periodically without latching (a reliable subscriber can't match that).
+        self._is_docked: Optional[bool] = None
+        if DockStatus is not None:
+            latched = QoSProfile(depth=1, history=HistoryPolicy.KEEP_LAST,
+                                 reliability=ReliabilityPolicy.RELIABLE,
+                                 durability=DurabilityPolicy.TRANSIENT_LOCAL)
+            for qos in (latched, qos_profile_sensor_data):
+                self.create_subscription(DockStatus, p.dock_status_topic, self._on_dock_status,
+                                         qos, callback_group=self._cb)
 
         self._tf_buffer = tf2_ros.Buffer(cache_time=Duration(seconds=10.0))
         self._tf_listener = tf2_ros.TransformListener(self._tf_buffer, self, spin_thread=False)
@@ -234,6 +256,7 @@ class PatrolNode(Node):
         self._static_map: Optional[StaticMap] = None
         self._latest_scan: Optional[LaserScan] = None
         self._nav2_ready = False
+        self._state_queries: Dict[str, Dict[str, Any]] = {}  # node -> lifecycle state query
 
         self._nav, self._has_docking = self._make_navigator()
         self.get_logger().info(
@@ -327,12 +350,16 @@ class PatrolNode(Node):
     def _cancel_run(self, run_id: Any) -> None:
         with self._lock:
             ctx = self._run
-        if ctx is None:
-            self.get_logger().warning('cancel received but no run is active')
-            return
-        if run_id is not None and int(run_id) != ctx.run_id:
-            self.get_logger().warning(
-                f'cancel for run {run_id} ignored; active run is {ctx.run_id}')
+        if ctx is None or (run_id is not None and int(run_id) != ctx.run_id):
+            active = 'no run is active' if ctx is None else f'active run is {ctx.run_id}'
+            self.get_logger().warning(f'cancel for run {run_id}: {active}')
+            # The backend still thinks this run is going (e.g. patrol_node restarted
+            # mid-run) and waits for a final status; tell it the run is over.
+            if isinstance(run_id, int):
+                gone = RunContext(run_id=run_id, mode='patrol', dock_pose=None, checkpoints=[])
+                self._publish_status(gone, 'cancelled', at_checkpoint=False,
+                                     message=f'not running on the robot ({active}); '
+                                             'nothing to stop')
             return
         ctx.cancel.set()
         self.get_logger().info(f'[run {ctx.run_id}] cancel requested')
@@ -413,6 +440,9 @@ class PatrolNode(Node):
     def _on_depth_info(self, msg: CameraInfo) -> None:
         self._depth_info = msg
 
+    def _on_dock_status(self, msg) -> None:
+        self._is_docked = bool(msg.is_docked)
+
     def _on_map(self, msg: OccupancyGrid) -> None:
         o = msg.info.origin
         yaw = quaternion_to_yaw(o.orientation.x, o.orientation.y, o.orientation.z,
@@ -451,14 +481,26 @@ class PatrolNode(Node):
             message = f'did not leave the dock: {exc.result.message}'
             docked = True
             self.get_logger().error(f'[run {ctx.run_id}] dock check failed: {exc.result.message}')
+        except Nav2NotReady as exc:
+            final_state = 'failed'
+            message = str(exc) if ctx.away_from_dock else f'did not leave the dock: {exc}'
+            docked = None if ctx.away_from_dock else self._get_docked()
+            self.get_logger().error(f'[run {ctx.run_id}] {message}')
         except RunCancelled:
             final_state = 'cancelled'
             message = 'cancelled'
             ctx.index, ctx.checkpoint_id = None, None
-            try:
-                docked = self._return_to_dock(ctx)
-            except Exception as exc:  # keep reporting even if the way home fails
-                message = f'cancelled; return to dock failed: {exc}'
+            if not ctx.away_from_dock:
+                # Still on the dock (or never moved): nothing to drive back.
+                message = 'cancelled before leaving the dock'
+                docked = self._get_docked()
+            elif not self._nav2_ready:
+                message = 'cancelled; Nav2 is not up, so the robot stayed where it is'
+            else:
+                try:
+                    docked = self._return_to_dock(ctx)
+                except Exception as exc:  # keep reporting even if the way home fails
+                    message = f'cancelled; return to dock failed: {exc}'
         except Exception as exc:
             final_state = 'failed'
             message = f'{type(exc).__name__}: {exc}'
@@ -511,16 +553,16 @@ class PatrolNode(Node):
     def _get_docked(self) -> Optional[bool]:
         if not self._has_docking:
             return None
+        # Not TurtleBot4Navigator.getDockedStatus(): it waits, with no timeout, for a
+        # message its subscription may never get (see _on_dock_status). Our own
+        # subscriptions are served by the executor; wait briefly for the first message.
         end = time.monotonic() + 2.0
-        while time.monotonic() < end:
-            try:
-                status = self._nav.getDockedStatus()  # spins the navigator once
-            except Exception as exc:
-                self.get_logger().warning(f'getDockedStatus failed: {exc}')
-                return None
-            if status is not None:
-                return bool(status)
-        return None
+        while self._is_docked is None and time.monotonic() < end:
+            time.sleep(0.05)
+        if self._is_docked is None:
+            self.get_logger().warning(
+                f'no {self.p.dock_status_topic} within 2 s: docked state unknown')
+        return self._is_docked
 
     def _check_dock(self, ctx: RunContext) -> Optional[DockCheckResult]:
         """Match the current scan against the map at the marked dock pose (robot is docked).
@@ -560,6 +602,9 @@ class PatrolNode(Node):
         """Localize (from the dock if possible), wait for Nav2, undock."""
         nav = self._nav
         docked = self._get_docked()
+        # Without docking support (None) we can't tell, so treat the robot as out and about.
+        ctx.away_from_dock = docked is not True
+        initial_pose = None
         # Let the navigator receive the latched amcl_pose first. Otherwise
         # waitUntilNav2Active() would publish its default (0, 0) initial pose.
         self._spin_nav_until(lambda: getattr(nav, 'initial_pose_received', False), 2.0)
@@ -577,18 +622,86 @@ class PatrolNode(Node):
                 self._publish_status(ctx, 'starting', at_checkpoint=False,
                                      detail={'dock_check': ctx.dock_check},
                                      message=result.message)
+            initial_pose = pose
             nav.setInitialPose(self._pose_stamped(pose))
         elif (self.p.localizer == 'amcl'
               and not getattr(nav, 'initial_pose_received', True)):
             raise RuntimeError('robot is not localized: start docked with a dock pose, '
                                'or set the initial pose in RViz first')
-        if self.p.wait_for_nav2 and not self._nav2_ready:
-            nav.waitUntilNav2Active(localizer=self.p.localizer)
-            self._nav2_ready = True
+        if self.p.wait_for_nav2:
+            self._wait_for_nav2(ctx, initial_pose)
+        self._nav2_ready = True
         self._check_cancel(ctx)
         if docked:
             self._publish_status(ctx, 'undocking', at_checkpoint=False)
+            ctx.away_from_dock = True
             nav.undock()
+
+    def _wait_for_nav2(self, ctx: RunContext, initial_pose: Optional[Dict[str, float]]) -> None:
+        """Like BasicNavigator.waitUntilNav2Active(), but cancellable and with a timeout."""
+        nav, p = self._nav, self.p
+        for query in self._state_queries.values():  # re-read states every run
+            query['label'] = 'unknown'
+        last_pose_sent = [time.monotonic()]
+
+        def amcl_has_pose() -> bool:
+            if getattr(nav, 'initial_pose_received', True):
+                return True
+            # AMCL may have missed it (not active yet, or still discovering): send it again.
+            if initial_pose is not None and time.monotonic() - last_pose_sent[0] > 2.0:
+                nav.setInitialPose(self._pose_stamped(initial_pose))
+                last_pose_sent[0] = time.monotonic()
+            return False
+
+        steps = []
+        if p.localizer != 'robot_localization':  # not a lifecycle node
+            steps.append(WaitStep(f'{p.localizer} to be active',
+                                  lambda: self._lifecycle_active(p.localizer),
+                                  'is localization running with the map?'))
+        if p.localizer == 'amcl':
+            steps.append(WaitStep('AMCL to have a pose', amcl_has_pose,
+                                  'AMCL needs /scan and /odom from the robot: check '
+                                  '`ros2 topic hz /odom`; without a dock pose, set the '
+                                  'initial pose in RViz'))
+        steps.append(WaitStep('Nav2 (bt_navigator) to be active',
+                              lambda: self._lifecycle_active('bt_navigator'),
+                              'is nav2.launch.py running?'))
+
+        def announce(step: WaitStep) -> None:
+            detail = {'dock_check': ctx.dock_check} if ctx.dock_check is not None else None
+            self._publish_status(ctx, 'starting', at_checkpoint=False, detail=detail,
+                                 message=f'waiting for {step.name}')
+
+        wait_for_steps(steps, timeout_s=p.nav2_wait_timeout,
+                       check_cancel=lambda: self._check_cancel(ctx),
+                       poll=lambda: rclpy.spin_once(nav, timeout_sec=0.1),
+                       on_step=announce)
+        self.get_logger().info(f'[run {ctx.run_id}] Nav2 is active')
+
+    def _lifecycle_active(self, node_name: str) -> bool:
+        """Non-blocking: True once `node_name` reports "active".
+
+        Keeps at most one get_state request in flight (answered while the navigator node
+        spins) and re-sends it if a busy node has not answered within 5 s.
+        """
+        q = self._state_queries.get(node_name)
+        if q is None:
+            client = self._nav.create_client(GetState, f'{node_name}/get_state')
+            q = self._state_queries[node_name] = {'client': client, 'future': None,
+                                                  'sent': 0.0, 'label': 'unknown'}
+        future = q['future']
+        if future is not None and future.done():
+            result = future.result()
+            if result is not None:
+                q['label'] = result.current_state.label
+            q['future'] = None
+        if q['label'] == 'active':
+            return True
+        stale = q['future'] is not None and time.monotonic() - q['sent'] > 5.0
+        if (q['future'] is None or stale) and q['client'].service_is_ready():
+            q['future'] = q['client'].call_async(GetState.Request())
+            q['sent'] = time.monotonic()
+        return False
 
     def _navigate(self, ctx: RunContext, pose: Dict[str, float], allow_cancel: bool = True
                   ) -> bool:
