@@ -25,7 +25,7 @@ against that file.
 |---|---|
 | `backend/` | FastAPI server: Maps object, coordinate transfer, viewing-pose search, patrol runs, events, metrics |
 | `frontend/` | React + Vite dashboard |
-| `ros2_ws/src/aisle_guard/` | ROS 2 Humble package: `patrol_node`, LiDAR check, visual check |
+| `ros2_ws/src/aisle_guard/` | ROS 2 (Humble / Jazzy) package: `patrol_node`, LiDAR check, visual check |
 | `tools/` | `mock_robot.py` (fake rosbridge + robot), `make_demo_map.py`, `make_demo_plan.py` (CAD plan of the demo building), `map_to_dxf.py` (trace a map's walls into a CAD plan), `add_map_obstacles.py` (draw glass walls into a map), `eval_metrics.py` |
 | `docs/interfaces.md` | interface contract |
 
@@ -131,7 +131,10 @@ dashboard at http://localhost:8000.
 
 ## Running on the TurtleBot 4
 
-The ROS side targets Ubuntu 22.04 + ROS 2 Humble with the TurtleBot 4 packages.
+The ROS side runs on ROS 2 Humble (Ubuntu 22.04) or Jazzy (Ubuntu 24.04) with the
+TurtleBot 4 packages. `scripts/robot.sh` picks whichever is installed (`ROS_SETUP=...` to
+choose). On Jazzy, `/cmd_vel` takes `TwistStamped`, so drive by hand with
+`teleop_twist_keyboard --ros-args -p stamped:=true`.
 
 ### 1. Build the map (once)
 
@@ -139,11 +142,12 @@ Drive the robot by hand while SLAM Toolbox builds the map, then save it:
 
 ```bash
 ros2 launch turtlebot4_navigation slam.launch.py
-ros2 run teleop_twist_keyboard teleop_twist_keyboard
-ros2 run nav2_map_server map_saver_cli -f ~/maps/floor
+ros2 run teleop_twist_keyboard teleop_twist_keyboard   # Jazzy: add --ros-args -p stamped:=true
+ros2 run nav2_map_server map_saver_cli -f maps/floor --ros-args -p map_subscribe_transient_local:=true
 ```
 
-Upload `~/maps/floor.yaml` and `~/maps/floor.pgm` in the dashboard, set the dock pose
+Run these from the repo root so the map lands in `maps/` (the scripts load
+`maps/floor.yaml` by default). Upload `maps/floor.yaml` and `maps/floor.pgm` in the dashboard, set the dock pose
 (where the robot sits when docked, arrow pointing at the dock), and draw the safe areas.
 
 ### 2. Build the package
@@ -157,10 +161,23 @@ source install/setup.bash
 
 ### 3. Start everything
 
-On the robot / ROS machine, with the robot docked, start localization with the map,
-Nav2 and `patrol_node` + rosbridge in one terminal. Each waits until the one before it is
-active, and Ctrl-C stops them all (`--map` for another map, `--build` to `colcon build`
-first, `--no-nav` if Nav2 is already running):
+Put the robot on its dock first.
+
+**Option A: everything on the laptop, one terminal.** Use this when the laptop runs ROS
+(the robot only provides its sensors and base over the network):
+
+```bash
+scripts/start.sh --with-robot          # localization, Nav2, patrol_node, rosbridge, backend, dashboard
+scripts/start.sh --with-robot --rviz   # the same, plus RViz
+```
+
+`--map maps/<name>.yaml` picks another map (default `maps/floor.yaml`). Output from each
+program is prefixed with its name, and Ctrl-C stops everything (the ROS nodes get a few
+seconds to shut down).
+
+**Option B: the ROS side on the robot, the dashboard on the laptop, one terminal each.**
+On the robot / ROS machine (`--map` for another map, `--build` to `colcon build` first,
+`--no-nav` if Nav2 is already running, `--rviz` to open RViz):
 
 ```bash
 scripts/robot.sh
@@ -173,11 +190,18 @@ out the laptop address the robot uploads photos to (`--public-url` to set it you
 scripts/start.sh --robot <robot-ip>
 ```
 
+**Initial pose.** Nav2 finishes starting only once localization knows where the robot is.
+With the robot docked and a dock pose set in the dashboard, starting a run is enough:
+`patrol_node` checks the dock with the LiDAR and sets the initial pose from it. Otherwise,
+set it in RViz with **2D Pose Estimate**. `ros2 lifecycle get /bt_navigator` prints
+`active` once Nav2 is ready.
+
 By hand, the robot side is:
 
 ```bash
-ros2 launch turtlebot4_navigation localization.launch.py map:=$HOME/maps/floor.yaml
+ros2 launch turtlebot4_navigation localization.launch.py map:=$PWD/maps/floor.yaml
 ros2 launch turtlebot4_navigation nav2.launch.py
+ros2 launch turtlebot4_viz view_navigation.launch.py   # RViz, optional
 ros2 launch aisle_guard aisle_guard.launch.py rosbridge:=true
 ```
 
