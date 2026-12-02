@@ -220,6 +220,11 @@ and every detection threshold are in `ros2_ws/src/aisle_guard/config/patrol_para
 The dock check (`dock_check_*`) needs the map on `/map` and the laser's TF; without them it
 is skipped and the marked dock pose is used as before.
 
+At the start of a run `patrol_node` waits up to `nav2_wait_timeout` (90 s) for AMCL to have a
+pose and for Nav2 to be active. **Stop and return to dock** works during that wait; a robot
+that hasn't left the dock stays on it. If the wait runs out, the run fails with the step it
+was stuck on (for example "waiting for AMCL to have a pose": check `ros2 topic hz /odom`).
+
 ## Evaluation
 
 After each trial, record the ground truth for each checkpoint result on the Patrols page

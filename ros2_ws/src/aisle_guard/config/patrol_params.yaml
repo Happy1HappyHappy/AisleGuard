@@ -19,6 +19,7 @@
     depth_topic: /oakd/stereo/image_raw
     depth_info_topic: /oakd/stereo/camera_info
     map_topic: /map
+    dock_status_topic: /dock_status
 
     # ---------------------------------------------------------------- frames / TF
     map_frame: map
@@ -51,6 +52,7 @@
     dock_check_ok_yaw_deg: 5.0
     dock_check_scan_wait_s: 3.0
     wait_for_nav2: true
+    nav2_wait_timeout: 90.0      # s for AMCL + Nav2 to be up at run start; the run fails after
     localizer: amcl
 
     # ---------------------------------------------------------------- safe area P'

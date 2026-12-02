@@ -70,7 +70,11 @@ Cancel the current run:
 ```
 
 On cancel the robot stops the current goal, drives back to the dock and reports
-`state: "cancelled"`.
+`state: "cancelled"`. A cancel works at any point of the run, including while it waits for
+Nav2 in `starting`. If the robot has not left the dock yet it stays there
+(`message: "cancelled before leaving the dock"`, `detail.docked: true`). A cancel for a run
+the robot is not executing (e.g. `patrol_node` restarted mid-run) is answered with
+`state: "cancelled"` for that `run_id`, so the backend doesn't wait for it forever.
 
 ### 1.2 `/patrol/status` — robot → backend
 
@@ -122,6 +126,12 @@ Published on every state change and once per finished checkpoint.
   silent `"clear"`).
 - A `start` received while another run is active is answered with `state: "failed"` under
   the new `run_id`.
+- **Waiting for Nav2.** After setting the initial pose, the robot waits for AMCL to be
+  active, for AMCL to have a pose, then for `bt_navigator` to be active. Each step it waits
+  on is announced on a `starting` message, e.g. `message: "waiting for AMCL to have a pose"`.
+  If they are not all done within `nav2_wait_timeout` (90 s), the run ends with
+  `state: "failed"` and a message naming the step and what to check; a robot still on the
+  dock does not move.
 - On the terminal message, `detail` may include `{"docked": true}`; the backend stores it
   for the docking success metric.
 - **Dock check.** When the robot starts docked, it first matches its LiDAR scan against the
