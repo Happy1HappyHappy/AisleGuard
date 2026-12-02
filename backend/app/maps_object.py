@@ -75,6 +75,22 @@ class MapMeta(BaseModel):
     created_at: str
 
 
+class RouteLeg(BaseModel):
+    from_checkpoint: int | None  # null: the dock
+    to_checkpoint: int | None
+    points: list[list[float]]
+    length_m: float | None  # null: no path found; points is then the straight line
+    reachable: bool
+
+
+class PatrolRoute(BaseModel):
+    """Estimated route of a patrol (dock -> checkpoints in order -> dock), for display."""
+
+    map_id: int
+    legs: list[RouteLeg]
+    total_m: float | None
+
+
 # Internal record with fields the API does not expose.
 class MapRecord(MapMeta):
     negate: bool
