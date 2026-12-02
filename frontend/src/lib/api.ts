@@ -114,9 +114,23 @@ export interface Run {
   total: number | null;
   message: string;
   docked: boolean | null;
+  /** The robot's check of the dock pose before undocking (docs/interfaces.md §1.2). */
+  dock_check?: DockCheck | null;
   started_at: string;
   ended_at: string | null;
   results?: CheckpointResult[];
+}
+
+export interface DockCheck {
+  status: 'ok' | 'corrected' | 'failed';
+  marked: Pose2D;
+  measured: Pose2D | null;
+  offset_m: number | null;
+  offset_deg: number | null;
+  match: number;
+  match_at_marked: number;
+  points: number;
+  message: string;
 }
 
 export interface AlertEvent {
@@ -326,3 +340,36 @@ export const ackEvent = (eventId: number) => request<AlertEvent>('POST', `/api/e
 // ---------------------------------------------------------------- 3.7 metrics
 
 export const getMetrics = (mapId?: number) => request<Metrics>('GET', `/api/metrics${query({ map_id: mapId })}`);
+
+// ---------------------------------------------------------------- 3.8 floor plan
+
+export interface FloorPlan {
+  map_id: number;
+  filename: string;
+  kind: 'dxf' | 'image';
+  file_url: string;
+  /** map = scale · R(rotation) · plan + (tx, ty); null until aligned. */
+  transform: { scale: number; rotation: number; tx: number; ty: number } | null;
+  opacity: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function getFloorPlan(mapId: number): Promise<FloorPlan | null> {
+  try {
+    return await request<FloorPlan>('GET', `/api/maps/${mapId}/floorplan`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+export function uploadFloorPlan(mapId: number, file: File) {
+  const fd = new FormData();
+  fd.set('file', file);
+  return request<FloorPlan>('PUT', `/api/maps/${mapId}/floorplan`, fd);
+}
+
+export const updateFloorPlan = (mapId: number, patch: { transform?: FloorPlan['transform']; opacity?: number }) =>
+  request<FloorPlan>('PATCH', `/api/maps/${mapId}/floorplan`, patch);
+export const deleteFloorPlan = (mapId: number) => request<void>('DELETE', `/api/maps/${mapId}/floorplan`);

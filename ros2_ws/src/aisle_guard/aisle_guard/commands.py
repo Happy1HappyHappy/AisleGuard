@@ -26,6 +26,8 @@ class RunContext:
     cancel: threading.Event = field(default_factory=threading.Event)
     index: Optional[int] = None
     checkpoint_id: Optional[int] = None
+    # Result of the dock check before undocking (dock_check.DockCheckResult.as_detail()).
+    dock_check: Optional[Dict[str, Any]] = None
 
     @property
     def total(self) -> int:

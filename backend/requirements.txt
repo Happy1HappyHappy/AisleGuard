@@ -12,3 +12,4 @@ websockets>=13
 httpx>=0.27
 pytest>=8
 requests>=2.31
+ezdxf>=1.1  # tools/make_demo_plan.py and tools/map_to_dxf.py only

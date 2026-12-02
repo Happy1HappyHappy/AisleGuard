@@ -40,6 +40,8 @@ from aisle_guard.area_mask import AreaMask, StaticMap
 from aisle_guard.backend_client import BackendClient
 from aisle_guard.commands import (RunContext, parse_start_command, predock_pose,
                                   status_message)
+from aisle_guard.dock_check import (CORRECTED, FAILED as DOCK_FAILED, DockCheckParams,
+                                    DockCheckResult, check_dock, pose_from_matrix)
 from aisle_guard.geometry import (apply_transform_2d, invert_transform, quaternion_to_yaw,
                                   transform_matrix, yaw_to_quaternion)
 from aisle_guard.lidar_check import (CLEAR, OBSTRUCTED, SlidingWindowFilter, count_in_area,
@@ -84,6 +86,14 @@ PARAM_DEFAULTS: Dict[str, Any] = {
     'settle_time': 1.0,
     'predock_distance': 0.6,
     'set_initial_pose_from_dock': True,
+    # dock check: match the LiDAR against the map at the marked dock pose before undocking
+    'dock_check_enabled': True,
+    'dock_check_search_xy': 0.5,
+    'dock_check_search_yaw_deg': 20.0,
+    'dock_check_min_match': 0.55,
+    'dock_check_ok_xy': 0.10,
+    'dock_check_ok_yaw_deg': 5.0,
+    'dock_check_scan_wait_s': 3.0,
     'wait_for_nav2': True,
     'localizer': 'amcl',
     # safe area
@@ -145,6 +155,14 @@ def _cast(value: Any, default: Any) -> Any:
 
 class RunCancelled(Exception):
     """Raised inside the worker when the current run is cancelled."""
+
+
+class DockCheckFailed(Exception):
+    """The marked dock pose does not match the LiDAR: the run stops before undocking."""
+
+    def __init__(self, result: DockCheckResult):
+        super().__init__(result.message)
+        self.result = result
 
 
 @dataclass
@@ -214,6 +232,7 @@ class PatrolNode(Node):
         self._rgb_info: Optional[CameraInfo] = None
         self._depth_info: Optional[CameraInfo] = None
         self._static_map: Optional[StaticMap] = None
+        self._latest_scan: Optional[LaserScan] = None
         self._nav2_ready = False
 
         self._nav, self._has_docking = self._make_navigator()
@@ -337,6 +356,7 @@ class PatrolNode(Node):
         return transform_matrix((t.x, t.y, t.z), (q.x, q.y, q.z, q.w))
 
     def _on_scan(self, msg: LaserScan) -> None:
+        self._latest_scan = msg
         obs = self._observation
         if obs is None:
             return
@@ -426,6 +446,11 @@ class PatrolNode(Node):
                 message = 'no dock pose: stayed at the last checkpoint'
             elif docked is False:
                 message = 'returned but docking did not succeed'
+        except DockCheckFailed as exc:
+            final_state = 'failed'
+            message = f'did not leave the dock: {exc.result.message}'
+            docked = True
+            self.get_logger().error(f'[run {ctx.run_id}] dock check failed: {exc.result.message}')
         except RunCancelled:
             final_state = 'cancelled'
             message = 'cancelled'
@@ -445,6 +470,8 @@ class PatrolNode(Node):
         finally:
             self._observation = None
             detail = {'docked': docked} if docked is not None else {}
+            if ctx.dock_check is not None:
+                detail['dock_check'] = ctx.dock_check
             ctx.index, ctx.checkpoint_id = None, None
             self._publish_status(ctx, final_state, detail=detail, message=message,
                                  at_checkpoint=False)
@@ -495,6 +522,40 @@ class PatrolNode(Node):
                 return bool(status)
         return None
 
+    def _check_dock(self, ctx: RunContext) -> Optional[DockCheckResult]:
+        """Match the current scan against the map at the marked dock pose (robot is docked).
+
+        Returns None when it cannot run (no map or no scan yet); the run then trusts the
+        marked pose, as before.
+        """
+        p = self.p
+        if self._static_map is None:
+            self.get_logger().warning('dock check skipped: no static map received')
+            return None
+        end = time.monotonic() + p.dock_check_scan_wait_s
+        scan = self._latest_scan
+        while scan is None and time.monotonic() < end:
+            self._check_cancel(ctx)
+            time.sleep(0.05)
+            scan = self._latest_scan
+        if scan is None:
+            self.get_logger().warning('dock check skipped: no LiDAR scan received')
+            return None
+        T = self._lookup(p.base_frame, scan.header.frame_id, None)
+        if T is None:
+            self.get_logger().warning(
+                f'dock check skipped: no transform {p.base_frame} <- {scan.header.frame_id}')
+            return None
+        pts = scan_to_points(scan.ranges, scan.angle_min, scan.angle_increment,
+                             scan.range_min, scan.range_max)
+        params = DockCheckParams(search_xy=p.dock_check_search_xy,
+                                 search_yaw_deg=p.dock_check_search_yaw_deg,
+                                 min_match=p.dock_check_min_match, ok_xy=p.dock_check_ok_xy,
+                                 ok_yaw_deg=p.dock_check_ok_yaw_deg)
+        result = check_dock(self._static_map, pts, pose_from_matrix(T), ctx.dock_pose, params)
+        self.get_logger().info(f'[run {ctx.run_id}] dock check {result.status}: {result.message}')
+        return result
+
     def _prepare(self, ctx: RunContext) -> None:
         """Localize (from the dock if possible), wait for Nav2, undock."""
         nav = self._nav
@@ -503,7 +564,20 @@ class PatrolNode(Node):
         # waitUntilNav2Active() would publish its default (0, 0) initial pose.
         self._spin_nav_until(lambda: getattr(nav, 'initial_pose_received', False), 2.0)
         if docked and self.p.set_initial_pose_from_dock and ctx.dock_pose is not None:
-            nav.setInitialPose(self._pose_stamped(ctx.dock_pose))
+            pose = ctx.dock_pose
+            result = self._check_dock(ctx) if self.p.dock_check_enabled else None
+            if result is not None:
+                ctx.dock_check = result.as_detail()
+                if result.status == DOCK_FAILED:
+                    raise DockCheckFailed(result)
+                pose = result.measured
+                if result.status == CORRECTED:
+                    # Also drive back to where the dock really is.
+                    ctx.dock_pose = dict(result.measured)
+                self._publish_status(ctx, 'starting', at_checkpoint=False,
+                                     detail={'dock_check': ctx.dock_check},
+                                     message=result.message)
+            nav.setInitialPose(self._pose_stamped(pose))
         elif (self.p.localizer == 'amcl'
               and not getattr(nav, 'initial_pose_received', True)):
             raise RuntimeError('robot is not localized: start docked with a dock pose, '

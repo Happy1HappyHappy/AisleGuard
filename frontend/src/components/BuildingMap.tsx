@@ -21,6 +21,15 @@ export function MapDefs() {
             <feFuncB type="table" tableValues="0.961 0.78 0.55 0.278 0.278 0.373" />
           </feComponentTransfer>
         </filter>
+        {/* Floor plan images: dark ink becomes amber lines, light paper becomes transparent. */}
+        <filter id="ag-plan-lines" colorInterpolationFilters="sRGB">
+          <feColorMatrix
+            type="matrix"
+            values="0 0 0 0 1  0 0 0 0 0.784  0 0 0 0 0.341  -0.2126 -0.7152 -0.0722 0 1"
+            result="ink"
+          />
+          <feComposite in="ink" in2="SourceAlpha" operator="in" />
+        </filter>
       </defs>
     </svg>
   );

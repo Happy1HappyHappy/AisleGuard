@@ -6,6 +6,7 @@ JSON protocol, and answers /patrol/command with /patrol/status messages exactly 
 patrol_node does (docs/interfaces.md §1). Obstructions are random; photos are generated.
 
     .venv/bin/python tools/mock_robot.py --obstruct 0.4
+    .venv/bin/python tools/mock_robot.py --true-dock 0.65,1.1,175   # dock marked off: see the dock check
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import asyncio
 import io
 import json
 import logging
+import math
 import random
 import time
 from typing import Any
@@ -33,6 +35,7 @@ class MockRobot:
         self.task: asyncio.Task | None = None
         self.cancel_requested = False
         self.rng = random.Random(args.seed)
+        self.check: dict[str, Any] | None = None
 
     # ---- rosbridge protocol
 
@@ -97,6 +100,32 @@ class MockRobot:
             await asyncio.sleep(0.05)
         return not self.cancel_requested
 
+    def dock_check(self, marked: dict[str, float] | None) -> dict[str, Any] | None:
+        """Pretend to match the LiDAR at the marked dock pose (see aisle_guard/dock_check.py)."""
+        if marked is None:
+            return None
+        true = self.args.true_dock or (marked["x"], marked["y"], math.degrees(marked["yaw"]))
+        tx = true[0] + self.rng.gauss(0, 0.01)
+        ty = true[1] + self.rng.gauss(0, 0.01)
+        tyaw = math.radians(true[2] + self.rng.gauss(0, 0.3))
+        offset = math.hypot(tx - marked["x"], ty - marked["y"])
+        dyaw = abs(math.degrees((tyaw - marked["yaw"] + math.pi) % (2 * math.pi) - math.pi))
+        base = {"marked": {k: round(v, 4) for k, v in marked.items()}, "points": 360,
+                "match_at_marked": round(max(0.1, 0.95 - offset * 1.4 - dyaw * 0.02), 3)}
+        if offset > 0.5 or dyaw > 20:
+            return {**base, "status": "failed", "measured": None, "offset_m": None, "offset_deg": None,
+                    "match": round(self.rng.uniform(0.2, 0.4), 3),
+                    "message": "the LiDAR scan does not match the map near the marked dock (best fit "
+                               "31% within 0.5 m / 20°); the dock is probably marked further off than "
+                               "that, or the map is out of date. Fix the dock pose on the map and start again."}
+        status = "ok" if offset <= 0.10 and dyaw <= 5 else "corrected"
+        message = (f"dock pose confirmed (off by {offset:.2f} m, {dyaw:.1f}°)" if status == "ok" else
+                   f"the marked dock is {offset:.2f} m and {dyaw:.1f}° from where the robot really is; "
+                   "using the measured pose for this run")
+        return {**base, "status": status, "measured": {"x": round(tx, 4), "y": round(ty, 4), "yaw": round(tyaw, 4)},
+                "offset_m": round(offset, 3), "offset_deg": round(dyaw, 1),
+                "match": round(self.rng.uniform(0.88, 0.96), 3), "message": message}
+
     async def run_patrol(self, command: dict[str, Any]) -> None:
         run_id = command["run_id"]
         mode = command.get("mode", "patrol")
@@ -106,6 +135,15 @@ class MockRobot:
         try:
             await self.publish_status(run_id=run_id, state="starting", total=total)
             await self.wait(0.5)
+            self.check = self.dock_check(command.get("dock_pose"))
+            if self.check is not None:
+                if self.check["status"] == "failed":
+                    await self.publish_status(run_id=run_id, state="failed", total=total,
+                                              detail={"docked": True, "dock_check": self.check},
+                                              message=f"did not leave the dock: {self.check['message']}")
+                    return
+                await self.publish_status(run_id=run_id, state="starting", total=total,
+                                          detail={"dock_check": self.check}, message=self.check["message"])
             await self.publish_status(run_id=run_id, state="undocking", total=total)
             if not await self.wait(1.0):
                 return await self.finish(run_id, total, cancelled=True)
@@ -158,9 +196,12 @@ class MockRobot:
         await self.publish_status(run_id=run_id, state="docking", total=total)
         await self.wait(1.0)
         docked = self.rng.random() >= self.args.dock_fail
+        detail: dict[str, Any] = {"docked": docked}
+        if self.check is not None:
+            detail["dock_check"] = self.check
         await self.publish_status(
             run_id=run_id, state="cancelled" if cancelled else "done", total=total,
-            detail={"docked": docked}, message="" if docked else "dock action failed",
+            detail=detail, message="" if docked else "dock action failed",
         )
 
     # ---- fake data
@@ -223,6 +264,10 @@ async def main() -> None:
     parser.add_argument("--dock-fail", type=float, default=0.0, help="chance docking fails")
     parser.add_argument("--speed", type=float, default=1.0, help="time scale (0.2 = 5x faster)")
     parser.add_argument("--seed", type=int, default=None)
+    parser.add_argument("--true-dock", type=lambda v: tuple(float(x) for x in v.split(",")), default=None,
+                        metavar="X,Y,YAW_DEG",
+                        help="where the dock really is on the map; the mock's dock check compares the "
+                             "marked dock pose with it (default: the marked pose is right)")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s: %(message)s", datefmt="%H:%M:%S")
 

@@ -20,13 +20,14 @@ from .config import Settings
 from .db import Database
 from .deps import Services
 from .errors import BadRequest, Conflict, NotFound, Unavailable
+from .floorplan import FloorPlanStore
 from .map_service import MapService
 from .maps_object import MapsObject
 from .notify import Hub
 from .patrol import PatrolService
 from .patrol_store import PatrolStore
 from .rosbridge import BridgeUnavailable, RosbridgeClient
-from .routers import events, maps, runs
+from .routers import events, floorplan, maps, runs
 
 log = logging.getLogger("aisle_guard")
 
@@ -74,7 +75,8 @@ def create_app(settings: Settings | None = None, bridge: Any | None = None) -> F
         patrol = PatrolService(settings, maps_object, store, map_service, hub, active_bridge)
         holder["patrol"] = patrol
         app.state.services = Services(
-            settings=settings, db=db, maps=maps_object, store=store,
+            settings=settings, db=db, maps=maps_object,
+            floorplans=FloorPlanStore(settings, db, maps_object), store=store,
             map_service=map_service, hub=hub, bridge=active_bridge, patrol=patrol,
         )
         if client is not None:
@@ -125,6 +127,7 @@ def create_app(settings: Settings | None = None, bridge: Any | None = None) -> F
             s.hub.remove(websocket)
 
     app.include_router(maps.router)
+    app.include_router(floorplan.router)
     app.include_router(runs.router)
     app.include_router(events.router)
 

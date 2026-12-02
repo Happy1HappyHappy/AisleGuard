@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS runs (
     total INTEGER,
     message TEXT NOT NULL DEFAULT '',
     docked INTEGER,
+    dock_check TEXT,
     started_at TEXT NOT NULL,
     ended_at TEXT
 );
@@ -101,6 +102,18 @@ CREATE TABLE IF NOT EXISTS events (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS floorplans (
+    map_id INTEGER PRIMARY KEY REFERENCES maps(id) ON DELETE CASCADE,
+    filename TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    media_type TEXT NOT NULL,
+    path TEXT NOT NULL,
+    transform TEXT,
+    opacity REAL NOT NULL DEFAULT 0.7,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_results_run ON results(run_id);
 CREATE INDEX IF NOT EXISTS idx_events_run ON events(run_id);
 """
@@ -120,7 +133,17 @@ class Database:
         self._lock = threading.RLock()
         with self._lock:
             self._conn.executescript(SCHEMA)
+            self._migrate()
             self._conn.commit()
+
+    def _migrate(self) -> None:
+        """Add columns that databases created by older versions don't have yet."""
+        added = {"runs": {"dock_check": "TEXT"}}
+        for table, columns in added.items():
+            have = {row["name"] for row in self._conn.execute(f"PRAGMA table_info({table})")}
+            for name, kind in columns.items():
+                if name not in have:
+                    self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:

@@ -7,6 +7,7 @@ import { paths } from '../lib/router';
 import { lastResults } from '../lib/summary';
 import { useWsMessages } from '../lib/ws';
 import { Banner, Empty, MapTabs, PageHeader, Tag, resultTone, type Tone } from '../components/ui';
+import { dockCheckLine } from '../components/DockCheck';
 
 interface Props {
   map: MapMeta | null;
@@ -327,6 +328,9 @@ export function PatrolPage({ map, maps, bridgeConnected }: Props) {
                 {RUN_STATE_LABEL[detail.state] ?? detail.state} · {formatTime(detail.started_at)} to {formatTime(detail.ended_at)}
                 {detail.message ? ` · ${detail.message}` : ''}
               </p>
+              {detail.dock_check && (
+                <p className={`small dock-line dock-line-${detail.dock_check.status}`}>{dockCheckLine(detail.dock_check)}</p>
+              )}
               {!detail.results || detail.results.length === 0 ? (
                 <Empty>No checkpoint results yet.</Empty>
               ) : (

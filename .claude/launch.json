@@ -4,19 +4,54 @@
     {
       "name": "backend",
       "runtimeExecutable": ".venv/bin/python",
-      "runtimeArgs": ["-m", "uvicorn", "--app-dir", "backend", "app.main:app", "--host", "0.0.0.0", "--port", "8000"],
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "--app-dir",
+        "backend",
+        "app.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000"
+      ],
       "port": 8000
     },
     {
       "name": "mock-robot",
       "runtimeExecutable": ".venv/bin/python",
-      "runtimeArgs": ["tools/mock_robot.py", "--speed", "0.3", "--obstruct", "0.5"],
+      "runtimeArgs": [
+        "tools/mock_robot.py",
+        "--speed",
+        "0.3",
+        "--obstruct",
+        "0.5"
+      ],
+      "port": 9090
+    },
+    {
+      "name": "mock-robot-dock-off",
+      "runtimeExecutable": ".venv/bin/python",
+      "runtimeArgs": [
+        "tools/mock_robot.py",
+        "--speed",
+        "0.3",
+        "--obstruct",
+        "0.5",
+        "--true-dock",
+        "0.65,1.1,175"
+      ],
       "port": 9090
     },
     {
       "name": "dashboard",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "frontend",
+        "run",
+        "dev"
+      ],
       "port": 5173
     }
   ]

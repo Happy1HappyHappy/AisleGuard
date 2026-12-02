@@ -194,6 +194,9 @@ class PatrolService:
                 fields["index"] = status.index
             if status.total is not None:
                 fields["total"] = status.total
+            dock_check = status.detail.get("dock_check")
+            if isinstance(dock_check, dict):
+                fields["dock_check"] = dock_check
             if status.state in TERMINAL_STATES:
                 fields["ended_at"] = now_iso()
                 docked = status.detail.get("docked")

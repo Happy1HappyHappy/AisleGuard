@@ -40,6 +40,16 @@
     settle_time: 1.0             # s to wait after arriving before observing
     predock_distance: 0.6        # m in front of the dock pose before calling dock
     set_initial_pose_from_dock: true
+    # Before undocking, match the LiDAR against the map at the marked dock pose.
+    # Off by less than ok_xy / ok_yaw_deg: fine. Off by more, but a good fit inside the
+    # search window: localize there and report the measured pose. No fit: stay docked.
+    dock_check_enabled: true
+    dock_check_search_xy: 0.5      # m
+    dock_check_search_yaw_deg: 20.0
+    dock_check_min_match: 0.55     # share of scan points within 10 cm of a map wall
+    dock_check_ok_xy: 0.10         # m
+    dock_check_ok_yaw_deg: 5.0
+    dock_check_scan_wait_s: 3.0
     wait_for_nav2: true
     localizer: amcl
 
