@@ -1,9 +1,14 @@
-# Things the LiDAR can't see, so they are missing from maps/floor.pgm. Map frame, meters.
-# tools/map_to_dxf.py maps/floor.pgm --yaml maps/floor.yaml --extra maps/floor_extra.yaml
-#     --out maps/floor_walls.dxf
+# Things the LiDAR can't see (it passes through glass), so SLAM left them out of the map.
+# Map frame, meters. Used by two tools:
 #
-# The robot's map has no wall here: LiDAR passes through glass. Nav2 may plan through it
-# unless the map or a keepout filter blocks it.
+#   draw them into the robot's map, so Nav2 treats them as walls:
+#     tools/add_map_obstacles.py --yaml maps/floor.yaml --image maps/floor_slam.pgm
+#         --extra maps/floor_extra.yaml --out maps/floor.pgm
+#   add them to the floor plan CAD, on their own layer:
+#     tools/map_to_dxf.py maps/floor_slam.pgm --yaml maps/floor.yaml
+#         --extra maps/floor_extra.yaml --out maps/floor_walls.dxf
+#
+# maps/floor_slam.pgm is the untouched SLAM output; edit this file, then rerun both.
 lines:
   - name: Lab glass door
     layer: GLASS

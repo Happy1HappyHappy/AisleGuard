@@ -26,7 +26,7 @@ against that file.
 | `backend/` | FastAPI server: Maps object, coordinate transfer, viewing-pose search, patrol runs, events, metrics |
 | `frontend/` | React + Vite dashboard |
 | `ros2_ws/src/aisle_guard/` | ROS 2 Humble package: `patrol_node`, LiDAR check, visual check |
-| `tools/` | `mock_robot.py` (fake rosbridge + robot), `make_demo_map.py`, `make_demo_plan.py` (CAD plan of the demo building), `map_to_dxf.py` (trace a map's walls into a CAD plan), `eval_metrics.py` |
+| `tools/` | `mock_robot.py` (fake rosbridge + robot), `make_demo_map.py`, `make_demo_plan.py` (CAD plan of the demo building), `map_to_dxf.py` (trace a map's walls into a CAD plan), `add_map_obstacles.py` (draw glass walls into a map), `eval_metrics.py` |
 | `docs/interfaces.md` | interface contract |
 
 ## Quick start without a robot
@@ -75,7 +75,7 @@ can be set by typing its position in drawing coordinates.
 
 ```bash
 .venv/bin/python tools/make_demo_plan.py      # tools/demo_map/demo_plan.dxf, for the demo map
-.venv/bin/python tools/map_to_dxf.py maps/floor.pgm --yaml maps/floor.yaml --extra maps/floor_extra.yaml --out maps/floor_walls.dxf --preview walls.png
+.venv/bin/python tools/map_to_dxf.py maps/floor_slam.pgm --yaml maps/floor.yaml --extra maps/floor_extra.yaml --out maps/floor_walls.dxf --preview walls.png
 ```
 
 `map_to_dxf.py` traces the walls of a SLAM map into a clean DXF (furniture and other
@@ -85,10 +85,19 @@ inherits the map's errors, so it is a readable plan rather than an independent r
 that map it lines up with scale 0.001, rotation 0 and offset 0. Trace from the `.pgm` and
 `.yaml`, not a screenshot: a screenshot's zoom can't be read from the picture (pass
 `--cell-px` if you must).
-Glass walls and doors are invisible to the LiDAR, so they are missing from the map; draw
-them in `maps/floor_extra.yaml` (map-frame meters) and `--extra` adds them on their own
-layer. The lab's glass door is there. The robot's map still has no wall at that door, so
-Nav2 can plan through it unless the map or a keepout filter blocks it.
+Glass walls and doors are invisible to the LiDAR, so SLAM leaves them out of the map and
+Nav2 would plan straight through them. Draw them in `maps/floor_extra.yaml` (map-frame
+meters; the lab's glass door is there). `--extra` adds them to the CAD on their own layer,
+and `tools/add_map_obstacles.py` draws them into the robot's map as 15 cm walls:
+
+```bash
+.venv/bin/python tools/add_map_obstacles.py --yaml maps/floor.yaml --image maps/floor_slam.pgm --extra maps/floor_extra.yaml --out maps/floor.pgm
+```
+
+`maps/floor_slam.pgm` is the untouched SLAM output and `maps/floor.pgm` the edited map
+the robot and the dashboard use (`floor.yaml` is the same for both). After editing the
+map, copy both files to the robot and upload the map again in the dashboard; zones belong
+to a map, so they are drawn on the new one.
 
 ### Dock check
 
