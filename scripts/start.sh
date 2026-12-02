@@ -5,6 +5,8 @@
 #   scripts/start.sh                          # no robot: the mock robot plays rosbridge on :9090
 #   scripts/start.sh --dock-off               # mock robot whose dock is marked off (dock check demo)
 #   scripts/start.sh --robot 192.168.0.42     # the TurtleBot (run scripts/robot.sh on it first)
+#   scripts/start.sh --with-robot             # ROS runs on this laptop: also start scripts/robot.sh
+#   scripts/start.sh --with-robot --rviz      #   ... with RViz; --map maps/x.yaml for another map
 #   scripts/start.sh --lan                    # also serve the dashboard to other devices on the network
 #   scripts/start.sh --no-open                # don't open the browser
 #   scripts/start.sh -- --obstruct 0.8        # anything after -- goes to tools/mock_robot.py
@@ -25,12 +27,17 @@ DOCK_OFF=0
 LAN=0
 OPEN_BROWSER=1
 MOCK_ARGS=()
+WITH_ROBOT=0
+ROBOT_ARGS=()
 
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --robot) ROBOT=${2:?--robot needs the robot IP or hostname}; shift 2 ;;
+    --with-robot) WITH_ROBOT=1; ROBOT=127.0.0.1; shift ;;
+    --map) ROBOT_ARGS+=(--map "${2:?--map needs a map .yaml}"); shift 2 ;;
+    --rviz) ROBOT_ARGS+=(--rviz); shift ;;
     --public-url) PUBLIC_URL=${2:?--public-url needs a URL}; shift 2 ;;
     --dock-off) DOCK_OFF=1; shift ;;
     --lan) LAN=1; shift ;;
@@ -92,7 +99,12 @@ check_port() {
 }
 check_port "$BACKEND_PORT" backend
 check_port "$DASHBOARD_PORT" dashboard
-[ -n "$ROBOT" ] || check_port "$ROSBRIDGE_PORT" "mock robot"
+if [ -z "$ROBOT" ]; then check_port "$ROSBRIDGE_PORT" "mock robot"
+elif [ "$WITH_ROBOT" = 1 ]; then check_port "$ROSBRIDGE_PORT" "rosbridge"
+fi
+if [ ${#ROBOT_ARGS[@]} -gt 0 ] && [ "$WITH_ROBOT" = 0 ]; then
+  die "--map and --rviz go with --with-robot (otherwise pass them to scripts/robot.sh on the robot)"
+fi
 
 # The address the robot should use to reach this laptop: the one on the route to the robot.
 local_ip_towards() {
@@ -116,7 +128,7 @@ if [ -n "$ROBOT" ]; then
   fi
   export AISLE_GUARD_PUBLIC_URL="$PUBLIC_URL"
   # (Not nc: on macOS its -w doesn't bound the connect, so an absent robot hangs for ~75 s.)
-  if ! .venv/bin/python -c 'import socket, sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), 2).close()' \
+  if [ "$WITH_ROBOT" = 0 ] && ! .venv/bin/python -c 'import socket, sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), 2).close()' \
        "$ROBOT" "$ROSBRIDGE_PORT" >/dev/null 2>&1; then
     echo "${RED}warning:${RESET} nothing answers on $ROBOT:$ROSBRIDGE_PORT yet. Start scripts/robot.sh on the robot;" \
          "the backend keeps retrying." >&2
@@ -125,6 +137,9 @@ fi
 
 # ------------------------------------------------------------------ run
 
+# mawk (Ubuntu's default awk) reads a pipe in big blocks, which holds output back for
+# minutes; -W interactive makes it line by line. Other awks don't need (or know) the flag.
+if awk -W version 2>&1 | grep -q mawk; then AWK=(awk -W interactive); else AWK=(awk); fi
 export PYTHONUNBUFFERED=1  # show Python logs as they happen, not when a buffer fills
 NAMES=""
 PIDS=""
@@ -139,7 +154,7 @@ run() {
   local prefix
   if [ -t 1 ]; then prefix=$(printf '\033[%sm%-10s\033[0m|' "$color" "$name"); else prefix=$(printf '%-10s|' "$name"); fi
   # The subshell's own stderr only carries bash's "Terminated" notices; the command's goes to awk.
-  ( cd "$ROOT" && "$@" 2>&1 | awk -v p="$prefix" '{ print p " " $0; fflush() }' ) 2>/dev/null &
+  ( cd "$ROOT" && "$@" 2>&1 | "${AWK[@]}" -v p="$prefix" '{ print p " " $0; fflush() }' ) 2>/dev/null &
   PIDS="$PIDS $!"
   disown $!  # we track it ourselves; keeps bash from printing job notices
   NAMES="$NAMES $name"
@@ -151,10 +166,24 @@ kill_tree() {
   kill -TERM "$1" 2>/dev/null || true
 }
 
+ROBOT_PID=""
+
+# Let scripts/robot.sh stop its ROS nodes itself (ros2 launch needs a few seconds).
+stop_robot_side() {
+  [ -n "$ROBOT_PID" ] || return 0
+  local sh
+  for sh in $(pgrep -P "$ROBOT_PID" -f scripts/robot.sh 2>/dev/null); do kill -TERM "$sh" 2>/dev/null || true; done
+  for _ in $(seq 1 30); do
+    pgrep -P "$ROBOT_PID" -f scripts/robot.sh >/dev/null 2>&1 || break
+    sleep 0.5
+  done
+}
+
 cleanup() {
   trap - INT TERM EXIT
   printf '\n%sStopping...%s\n' "$BOLD" "$RESET"
   exec 2>/dev/null  # bash's own "Terminated" notices for the stopped jobs
+  stop_robot_side
   local pid
   for pid in $PIDS; do kill_tree "$pid"; done
   sleep 1
@@ -166,6 +195,13 @@ trap cleanup EXIT
 trap 'cleanup; exit 130' INT
 trap 'cleanup; exit 143' TERM
 
+if [ "$WITH_ROBOT" = 1 ]; then
+  # Background jobs of a script start with SIGINT ignored; give it back so Ctrl-C reaches
+  # ros2 launch. (--with-robot is Linux only, where env has --default-signal.)
+  run robot env --default-signal=INT,QUIT AISLE_GUARD_FROM_START=1 scripts/robot.sh \
+    ${ROBOT_ARGS[@]+"${ROBOT_ARGS[@]}"}
+  ROBOT_PID=${PIDS##* }
+fi
 if [ -z "$ROBOT" ]; then
   MOCK=(.venv/bin/python -u tools/mock_robot.py --port "$ROSBRIDGE_PORT" --backend "http://localhost:$BACKEND_PORT")
   [ "$DOCK_OFF" = 1 ] && MOCK+=(--true-dock 0.65,1.1,175)
@@ -191,6 +227,16 @@ wait_for() {  # URL SECONDS
 wait_for "http://localhost:$BACKEND_PORT/api/health" 40 || die "the backend did not come up (see the backend lines above)"
 wait_for "http://localhost:$DASHBOARD_PORT/" 40 || die "the dashboard did not come up (see the dashboard lines above)"
 
+if [ "$WITH_ROBOT" = 1 ]; then
+  # Localization, Nav2 and patrol_node take a minute or two; rosbridge comes up last.
+  for _ in $(seq 1 240); do
+    .venv/bin/python -c 'import socket, sys; socket.create_connection(("127.0.0.1", int(sys.argv[1])), 1).close()' \
+      "$ROSBRIDGE_PORT" >/dev/null 2>&1 && break
+    kill -0 "$ROBOT_PID" 2>/dev/null || die "the robot side stopped (see the robot lines above)"
+    sleep 1
+  done
+fi
+
 DASHBOARD_URL="http://localhost:$DASHBOARD_PORT/"
 echo
 say "Aisle Guard is running"
@@ -201,7 +247,9 @@ if [ "$LAN" = 1 ]; then
   done
 fi
 echo "    Backend     http://localhost:$BACKEND_PORT/api/health"
-if [ -n "$ROBOT" ]; then
+if [ "$WITH_ROBOT" = 1 ]; then
+  echo "    Robot       localization, Nav2, patrol_node and rosbridge on this laptop (robot lines)"
+elif [ -n "$ROBOT" ]; then
   echo "    Robot       $AISLE_GUARD_ROSBRIDGE_URL (the robot uploads photos to $AISLE_GUARD_PUBLIC_URL)"
 else
   echo "    Robot       mock robot on ws://localhost:$ROSBRIDGE_PORT$([ "$DOCK_OFF" = 1 ] && echo ', dock marked off')"
