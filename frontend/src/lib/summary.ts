@@ -15,6 +15,8 @@ export interface MapSummary {
   /** Run that hasn't finished yet, of either mode. */
   active: Run | null;
   status: Map<number, CpStatus>;
+  /** Estimated route around obstacles, or null if it couldn't be loaded. */
+  route: api.PatrolRoute | null;
   counts: { clear: number; blocked: number; unreachable: number; pending: number; total: number };
 }
 
@@ -35,7 +37,7 @@ export function lastResults(results: CheckpointResult[] | undefined): Map<number
   return m;
 }
 
-export function summarize(map: MapMeta, areas: SafeArea[], runs: Run[], latest: Run | null): MapSummary {
+export function summarize(map: MapMeta, areas: SafeArea[], runs: Run[], latest: Run | null, route: api.PatrolRoute | null = null): MapSummary {
   const checkpoints = checkpointsOf(areas);
   const active = runs.find((r) => !TERMINAL_STATES.has(r.state)) ?? null;
   const results = lastResults(latest?.results);
@@ -52,15 +54,19 @@ export function summarize(map: MapMeta, areas: SafeArea[], runs: Run[], latest: 
     if (s === 'target') counts.pending += 1;
     else counts[s] += 1;
   }
-  return { map, areas, checkpoints, runs, latest, active, status, counts };
+  return { map, areas, checkpoints, runs, latest, active, status, route, counts };
 }
 
 export async function loadSummary(map: MapMeta): Promise<MapSummary> {
-  const [areas, runs] = await Promise.all([api.listAreas(map.id), api.listRuns(map.id)]);
+  const [areas, runs, route] = await Promise.all([
+    api.listAreas(map.id),
+    api.listRuns(map.id),
+    api.getRoute(map.id).catch(() => null),
+  ]);
   runs.sort((a, b) => b.id - a.id);
   const newestPatrol = runs.find((r) => r.mode === 'patrol') ?? null;
   const latest = newestPatrol ? await api.getRun(newestPatrol.id) : null;
-  return summarize(map, areas, runs, latest);
+  return summarize(map, areas, runs, latest, route);
 }
 
 /** Where the robot is known to be: at a checkpoint while checking it, or at the dock when idle. */

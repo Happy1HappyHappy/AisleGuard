@@ -315,6 +315,24 @@ export const evaluatePose = (mapId: number, areaId: number, pose: Pose2D) =>
   request<PoseDiagnostics>('POST', `/api/maps/${mapId}/evaluate_pose`, { area_id: areaId, pose });
 export const setCheckpointOrder = (mapId: number, ids: number[]) =>
   request<Checkpoint[]>('PUT', `/api/maps/${mapId}/checkpoint_order`, { ids });
+export interface RouteLeg {
+  /** null: the dock */
+  from_checkpoint: number | null;
+  to_checkpoint: number | null;
+  points: XYPoint[];
+  /** null: no path found; points is then the straight line */
+  length_m: number | null;
+  reachable: boolean;
+}
+
+/** Estimated patrol route around obstacles (dock -> checkpoints in order -> dock). */
+export interface PatrolRoute {
+  map_id: number;
+  legs: RouteLeg[];
+  total_m: number | null;
+}
+
+export const getRoute = (mapId: number) => request<PatrolRoute>('GET', `/api/maps/${mapId}/route`);
 export const autoCheckpointOrder = (mapId: number) =>
   request<Checkpoint[]>('POST', `/api/maps/${mapId}/checkpoint_order/auto`);
 export const referencePhotoUrl = (checkpointId: number) => apiUrl(`/api/checkpoints/${checkpointId}/reference_photo`);

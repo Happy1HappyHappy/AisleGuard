@@ -289,6 +289,7 @@ Every safe area has exactly one checkpoint.
 | `PUT /api/maps/{map_id}/checkpoint_order` | `{"ids": [3, 7, 4]}` | `Checkpoint[]` |
 | `POST /api/maps/{map_id}/checkpoint_order/auto` | | `Checkpoint[]` (nearest-neighbor by path length from the dock) |
 | `GET /api/checkpoints/{id}/reference_photo` | | JPEG, 404 if none |
+| `GET /api/maps/{map_id}/route` | | `PatrolRoute` (estimated route around obstacles, for display) |
 
 ```json
 Checkpoint = {
@@ -316,6 +317,26 @@ PoseDiagnostics = {
 ```
 
 `reference_photo_url` is `null` until a setup run uploaded a photo.
+
+`PatrolRoute` is the patrol drawn through the map, dock → checkpoints in `order` → dock:
+
+```json
+PatrolRoute = {
+  "map_id": 1,
+  "legs": [
+    {"from_checkpoint": null, "to_checkpoint": 3, "points": [[0.45, 1.0], [0.9, 1.1], ...],
+     "length_m": 4.2, "reachable": true}
+  ],
+  "total_m": 11.7
+}
+```
+
+`null` in `from_checkpoint` / `to_checkpoint` is the dock (legs start and end at the dock
+pose and pass the pre-dock pose). Paths go through cells with room for the robot
+(`robot_radius`) and, like Nav2's inflation, prefer staying 0.45 m off obstacles. With no
+path, `reachable` is false, `length_m` null and `points` the straight line; `total_m` is
+null if any leg has no path. Nav2 plans its own path, so this is an estimate. Without a
+dock pose, legs only join the checkpoints; with no checkpoints, `legs` is empty.
 `reasons` lists human-readable problems, e.g.
 `"too close to an obstacle (clearance 0.21 m < 0.28 m)"`.
 

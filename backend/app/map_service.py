@@ -21,11 +21,20 @@ from .maps_object import (
     Checkpoint,
     MapRecord,
     MapsObject,
+    PatrolRoute,
+    RouteLeg,
     Pose2D,
     PoseDiagnostics,
     SafeArea,
 )
-from .viewing_pose import ViewingParams, calculate_checkpoint, evaluate_pose, order_checkpoints
+from .viewing_pose import (
+    ViewingParams,
+    calculate_checkpoint,
+    evaluate_pose,
+    order_checkpoints,
+    predock_pose,
+    route_legs,
+)
 
 ALLOWED_IMAGE_SUFFIXES = {".pgm", ".png"}
 
@@ -36,6 +45,7 @@ class MapService:
         self.maps = maps
         self.params = params
         self._grids: dict[int, OccupancyGrid] = {}
+        self._routes: dict[tuple, PatrolRoute] = {}
         self._lock = threading.Lock()
 
     # ---- import
@@ -161,6 +171,39 @@ class MapService:
             else:
                 self.recompute_checkpoint(checkpoint.area_id)
         return record
+
+    def patrol_route(self, map_id: int) -> PatrolRoute:
+        """Obstacle-aware route through the checkpoints in patrol order (estimate for display)."""
+        record = self.maps.get_map(map_id)
+        stops: list[tuple[int | None, tuple[float, float]]] = [
+            (c.id, (c.pose.x, c.pose.y)) for c in self.maps.list_checkpoints(map_id) if c.pose is not None
+        ]
+        dock = record.dock_pose
+        if dock is not None and stops:
+            pre = predock_pose(dock, self.params)
+            stops = [(None, (pre.x, pre.y))] + stops + [(None, (pre.x, pre.y))]
+        key = (map_id, None if dock is None else (round(dock.x, 3), round(dock.y, 3), round(dock.yaw, 3)),
+               tuple((sid, round(x, 3), round(y, 3)) for sid, (x, y) in stops))
+        with self._lock:
+            cached = self._routes.get(key)
+        if cached is not None:
+            return cached
+        found = route_legs(self.grid(map_id), np.array([xy for _, xy in stops]), self.params.robot_radius)
+        legs = [
+            RouteLeg(from_checkpoint=stops[i][0], to_checkpoint=stops[i + 1][0], points=points,
+                     length_m=length, reachable=length is not None)
+            for i, (points, length) in enumerate(found)
+        ]
+        if dock is not None and legs:  # draw the robot backing off the dock and onto it
+            legs[0].points.insert(0, [round(dock.x, 3), round(dock.y, 3)])
+            legs[-1].points.append([round(dock.x, 3), round(dock.y, 3)])
+        total = sum(l.length_m for l in legs) if legs and all(l.reachable for l in legs) else None
+        route = PatrolRoute(map_id=map_id, legs=legs, total_m=None if total is None else round(total, 2))
+        with self._lock:
+            if len(self._routes) > 64:
+                self._routes.clear()
+            self._routes[key] = route
+        return route
 
     def auto_order(self, map_id: int) -> list[Checkpoint]:
         record = self.maps.get_map(map_id)

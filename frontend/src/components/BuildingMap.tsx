@@ -46,6 +46,8 @@ interface Props {
   labelFor?(cp: Checkpoint): string;
   robot?: { pose: { x: number; y: number }; label?: string } | null;
   showRoute?: boolean;
+  /** Obstacle-aware route from GET /api/maps/{id}/route; straight lines without it. */
+  route?: api.PatrolRoute | null;
   showFov?: boolean;
   highlightAreaId?: number | null;
   /** Map-frame point to mark in orange (where the obstruction was found). */
@@ -76,6 +78,7 @@ export function BuildingMap({
   labelFor,
   robot,
   showRoute,
+  route,
   showFov,
   highlightAreaId,
   hit,
@@ -182,14 +185,25 @@ export function BuildingMap({
           c.pose ? <polygon key={`f${c.id}`} className="bm-fov" points={poly(fovPolygon(c.pose, FOV_DEG, FOV_RANGE_M))} strokeWidth={k * 0.08} /> : null,
         )}
 
-      {showRoute && (
-        <polyline
-          className="bm-route"
-          points={poly(routePoints(map, checkpoints))}
-          strokeWidth={k * 0.12}
-          strokeDasharray={`${k * 0.35} ${k * 0.3}`}
-        />
-      )}
+      {showRoute &&
+        (route?.legs.length
+          ? route.legs.map((leg, i) => (
+              <polyline
+                key={i}
+                className={leg.reachable ? 'bm-route' : 'bm-route bm-route-bad'}
+                points={poly(leg.points)}
+                strokeWidth={k * 0.12}
+                strokeDasharray={`${k * 0.35} ${k * 0.3}`}
+              />
+            ))
+          : (
+              <polyline
+                className="bm-route"
+                points={poly(routePoints(map, checkpoints))}
+                strokeWidth={k * 0.12}
+                strokeDasharray={`${k * 0.35} ${k * 0.3}`}
+              />
+            ))}
 
       {map.dock_pose && !focusAreaIds?.length && <DockMark pose={map.dock_pose} px={px} k={k} />}
 

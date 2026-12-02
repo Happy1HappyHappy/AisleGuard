@@ -378,6 +378,7 @@ function BuildingCard({ s, withRobot }: { s: MapSummary; withRobot: boolean }) {
           checkpoints={s.checkpoints}
           status={s.status}
           showRoute={!!running}
+          route={s.route}
           robot={pose ? { pose, label: 'Robot' } : null}
           ariaLabel={`${map.name} floor plan with checkpoint status${pose ? ' and robot position' : ''}`}
         />

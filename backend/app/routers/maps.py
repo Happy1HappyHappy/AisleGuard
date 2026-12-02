@@ -18,6 +18,7 @@ from ..maps_object import (
     EvaluatePoseRequest,
     MapMeta,
     OrderRequest,
+    PatrolRoute,
     Pose2D,
     PoseDiagnostics,
     SafeArea,
@@ -132,6 +133,11 @@ def set_order(map_id: int, body: OrderRequest, s: Services = Depends(get_service
         return s.maps.set_order(map_id, body.ids)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/maps/{map_id}/route", response_model=PatrolRoute)
+async def patrol_route(map_id: int, s: Services = Depends(get_services)):
+    return await run_in_threadpool(s.map_service.patrol_route, map_id)
 
 
 @router.post("/maps/{map_id}/checkpoint_order/auto", response_model=list[Checkpoint])

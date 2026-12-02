@@ -18,7 +18,7 @@ import numpy as np
 from scipy import ndimage
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.prepared import prep
 
 from .coordinate_transfer import OccupancyGrid
@@ -358,3 +358,92 @@ def order_checkpoints(
         tour.append(nxt)
         current = nxt
     return [with_pose[i - offset][0] for i in tour] + without
+
+
+# --------------------------------------------------------------------- patrol route
+
+
+def route_legs(
+    grid: OccupancyGrid,
+    waypoints: np.ndarray,
+    radius: float,
+    max_cells: int = 250_000,
+    inflation: float = 0.45,
+    inflation_weight: float = 3.0,
+) -> list[tuple[list[list[float]], float | None]]:
+    """Estimated path for each leg waypoints[i] -> waypoints[i + 1] through traversable cells.
+
+    Like Nav2's inflation layer, cells closer than `inflation` to an obstacle cost more, so
+    the path keeps off walls where there is room. It is an estimate for the dashboard: Nav2
+    plans its own path on its own costmap. Returns (points, length in m) per leg; with no
+    path, points is the straight segment and the length is None.
+    """
+    pts = np.asarray(waypoints, dtype=np.float64).reshape(-1, 2)
+    if len(pts) < 2:
+        return []
+    clear = grid.clearance
+    h, w = clear.shape
+    factor = max(1, int(math.ceil(math.sqrt(h * w / max_cells))))
+    if factor > 1:  # keep the best clearance of each block, like path_distance_matrix's any()
+        hp, wp = int(math.ceil(h / factor)) * factor, int(math.ceil(w / factor)) * factor
+        padded = np.zeros((hp, wp))
+        padded[:h, :w] = clear
+        clear = padded.reshape(hp // factor, factor, wp // factor, factor).max(axis=(1, 3))
+    trav = clear >= radius
+    ch, cw = trav.shape
+    cell = grid.resolution * factor
+    n = int(trav.sum())
+    straight = [([pts[i].tolist(), pts[i + 1].tolist()], None) for i in range(len(pts) - 1)]
+    if n == 0:
+        return straight
+
+    index = -np.ones(trav.shape, dtype=np.int64)
+    index[trav] = np.arange(n)
+    span = max(inflation - radius, 1e-6)
+    cost = np.clip((inflation - clear) / span, 0.0, 1.0)
+
+    rows, cols, weights = [], [], []
+    for dr, dc, step in ((0, 1, 1.0), (1, 0, 1.0), (1, 1, math.sqrt(2)), (1, -1, math.sqrt(2))):
+        r0, r1 = 0, ch - dr
+        c0, c1 = max(0, -dc), cw - max(0, dc)
+        a = index[r0:r1, c0:c1]
+        b = index[r0 + dr:r1 + dr, c0 + dc:c1 + dc]
+        both = (a >= 0) & (b >= 0)
+        ca = cost[r0:r1, c0:c1][both]
+        cb = cost[r0 + dr:r1 + dr, c0 + dc:c1 + dc][both]
+        rows.append(a[both])
+        cols.append(b[both])
+        weights.append(step * cell * (1.0 + inflation_weight * (ca + cb) / 2.0))
+    graph = coo_matrix(
+        (np.concatenate(weights), (np.concatenate(rows), np.concatenate(cols))), shape=(n, n)
+    ).tocsr()
+
+    _, (near_r, near_c) = ndimage.distance_transform_edt(~trav, return_indices=True)
+    col, row = grid.geometry.world_to_cell(pts[:, 0], pts[:, 1])
+    row = np.clip(row // factor, 0, ch - 1)
+    col = np.clip(col // factor, 0, cw - 1)
+    nodes = index[near_r[row, col], near_c[row, col]]
+    node_rc = np.argwhere(trav)  # node id -> (row, col), same order as index
+
+    sources = sorted(set(int(v) for v in nodes[:-1]))
+    dist, pred = dijkstra(graph, directed=False, indices=sources, return_predecessors=True)
+    where = {s: k for k, s in enumerate(sources)}
+
+    legs: list[tuple[list[list[float]], float | None]] = []
+    for i in range(len(pts) - 1):
+        k, target = where[int(nodes[i])], int(nodes[i + 1])
+        if not np.isfinite(dist[k, target]):
+            legs.append(straight[i])
+            continue
+        chain = [target]
+        while chain[-1] != int(nodes[i]):
+            chain.append(int(pred[k, chain[-1]]))
+        chain.reverse()
+        rc = node_rc[chain]
+        x, y = grid.geometry.cell_to_world(rc[:, 1] * factor + (factor - 1) / 2,
+                                           rc[:, 0] * factor + (factor - 1) / 2)
+        line = [pts[i].tolist()] + np.column_stack((x, y)).tolist() + [pts[i + 1].tolist()]
+        simple = LineString(line).simplify(cell, preserve_topology=False)
+        coords = [[round(float(a), 3), round(float(b), 3)] for a, b in simple.coords]
+        legs.append((coords, round(float(LineString(line).length), 2)))
+    return legs

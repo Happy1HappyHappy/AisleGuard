@@ -114,6 +114,7 @@ export function MapPage({ map, maps, mapsLoaded, initialAreaId, onMapUploaded, o
   const [alignAfterLoad, setAlignAfterLoad] = useState(false);
   const opacityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [checkRun, setCheckRun] = useState<Run | null>(null);
+  const [route, setRoute] = useState<api.PatrolRoute | null>(null);
   const [dismissedCheck, setDismissedCheck] = useState<number | null>(() => {
     const v = map ? readStored(`aisle-guard.dockcheck-kept.${map.id}`) : null;
     return v ? Number(v) : null;
@@ -187,6 +188,17 @@ export function MapPage({ map, maps, mapsLoaded, initialAreaId, onMapUploaded, o
   }, [areas, checkpoints]);
 
   const ordered = useMemo(() => [...checkpoints].sort((a, b) => a.order - b.order || a.id - b.id), [checkpoints]);
+  const routeKey = JSON.stringify([map?.dock_pose, ordered.map((c) => [c.id, c.pose?.x, c.pose?.y])]);
+  useEffect(() => {
+    if (!layers.route || mapId === null) return;
+    const t = setTimeout(() => {
+      api
+        .getRoute(mapId)
+        .then(setRoute)
+        .catch(() => setRoute(null));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [layers.route, mapId, routeKey]);
   const orderIndex = useMemo(() => new Map(ordered.map((c, i) => [c.area_id, i])), [ordered]);
   const listed = useMemo(
     () =>
@@ -629,11 +641,13 @@ export function MapPage({ map, maps, mapsLoaded, initialAreaId, onMapUploaded, o
       return [(u1 - u0) / l, (v1 - v0) / l];
     };
     const dock = dockDraft ?? map.dock_pose;
-    const route: XY[] = ordered.filter((c) => c.pose).map((c) => [c.pose!.x, c.pose!.y]);
-    if (dock && route.length) {
-      route.unshift([dock.x, dock.y]);
-      route.push([dock.x, dock.y]);
+    const straight: XY[] = ordered.filter((c) => c.pose).map((c) => [c.pose!.x, c.pose!.y]);
+    if (dock && straight.length) {
+      straight.unshift([dock.x, dock.y]);
+      straight.push([dock.x, dock.y]);
     }
+    // The route was planned for the poses as they were; while one is dragged, fall back to lines.
+    const routeFresh = route && route.map_id === map.id && !drag && !dockDraft;
 
     return (
       <g>
@@ -668,7 +682,39 @@ export function MapPage({ map, maps, mapsLoaded, initialAreaId, onMapUploaded, o
           </g>
         )}
 
-        {layers.route && route.length > 2 && <polyline className="route-line" points={pts(route)} vectorEffect="non-scaling-stroke" />}
+        {layers.route &&
+          (routeFresh
+            ? route.legs.map((leg, i) => {
+                const [mu, mv] = (() => {
+                  // halfway along the leg
+                  const p = leg.points;
+                  const seg = p.slice(1).map((q, j) => Math.hypot(q[0] - p[j][0], q[1] - p[j][1]));
+                  let left = seg.reduce((t, d) => t + d, 0) / 2;
+                  for (let j = 0; j < seg.length; j++) {
+                    if (left <= seg[j] && seg[j] > 0) {
+                      const f = left / seg[j];
+                      return px(p[j][0] + f * (p[j + 1][0] - p[j][0]), p[j][1] + f * (p[j + 1][1] - p[j][1]));
+                    }
+                    left -= seg[j];
+                  }
+                  return px(p[0][0], p[0][1]);
+                })();
+                return (
+                  <g key={i}>
+                    <polyline
+                      className={leg.reachable ? 'route-line' : 'route-line bad'}
+                      points={pts(leg.points as XY[])}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    {!leg.reachable && (
+                      <text className="map-label route-bad-label" x={mu} y={mv} fontSize={11 / s} strokeWidth={4 / s} textAnchor="middle" dominantBaseline="central">
+                        No way through
+                      </text>
+                    )}
+                  </g>
+                );
+              })
+            : straight.length > 2 && <polyline className="route-line pending" points={pts(straight)} vectorEffect="non-scaling-stroke" />)}
 
         {layers.poses &&
           ordered.map((cp, i) => {
@@ -941,6 +987,11 @@ export function MapPage({ map, maps, mapsLoaded, initialAreaId, onMapUploaded, o
               <p>{TOOL_HINT.select}</p>
               <p>Numbers show the patrol order. Dashed boxes are the zones that must stay clear. The cone shows what the camera sees.</p>
               <p>An orange dot means the viewing pose has a problem: select the zone to see why.</p>
+              <p>
+                The patrol route is estimated on this map and keeps off walls like Nav2 does; the robot plans its own path, which can
+                differ a little. A red leg has no way through.
+                {route && route.map_id === map.id && route.total_m !== null && layers.route ? ` Estimated length: ${fmt(route.total_m, 1)} m.` : ''}
+              </p>
               <p>If racks or walls move, upload a new map. Zones are drawn per map, so you will need to draw them again.</p>
             </div>
           </section>

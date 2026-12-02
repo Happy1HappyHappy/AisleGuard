@@ -2261,3 +2261,16 @@ a.cp-chip:hover {
   background: var(--orange-weak);
   color: var(--orange-title);
 }
+.route-line.pending {
+  opacity: 0.35;
+}
+.route-line.bad {
+  stroke: var(--orange);
+  opacity: 1;
+}
+.route-bad-label {
+  fill: var(--orange);
+}
+.bm-route-bad {
+  stroke: var(--orange);
+}
