@@ -1,0 +1,155 @@
+# Aisle Guard
+
+CS5335 final project — Yu-Jing Wei, Claire Liu, Hana Feng.
+
+Aisle Guard automates the inspection of emergency exits and other places that must stay
+clear. A TurtleBot 4 patrols a fixed set of viewing poses, checks whether anything is
+inside each **safe area** with its LiDAR and OAK-D depth camera, reports obstructions with
+a photo, and returns to its dock. Staff use a web dashboard to annotate the map, start
+patrols and review alerts.
+
+```
+Dashboard (React)  ──REST + WebSocket──>  Backend (FastAPI)  ──rosbridge──>  ROS 2: patrol_node
+                                              ^                               ├─ Nav2 + dock
+                                              └──── HTTP: events, photos ─────┤─ LiDAR check
+                                                                              └─ visual check (depth)
+```
+
+The contract between the parts (topics, JSON, REST, WebSocket) is in
+[docs/interfaces.md](docs/interfaces.md). Each part can be developed and tested on its own
+against that file.
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `backend/` | FastAPI server: Maps object, coordinate transfer, viewing-pose search, patrol runs, events, metrics |
+| `frontend/` | React + Vite dashboard |
+| `ros2_ws/src/aisle_guard/` | ROS 2 Humble package: `patrol_node`, LiDAR check, visual check |
+| `tools/` | `mock_robot.py` (fake rosbridge + robot), `make_demo_map.py`, `eval_metrics.py` |
+| `docs/interfaces.md` | interface contract |
+
+## Quick start without a robot
+
+Everything below runs on a laptop (macOS or Linux). `tools/mock_robot.py` speaks the
+rosbridge protocol and behaves like `patrol_node`, so the backend runs exactly the code
+it runs with the real robot.
+
+```bash
+python3.11 -m venv .venv
+.venv/bin/pip install -r backend/requirements.txt
+.venv/bin/python tools/make_demo_map.py          # writes tools/demo_map/demo.{pgm,yaml}
+```
+
+Three terminals:
+
+```bash
+.venv/bin/python -m uvicorn --app-dir backend app.main:app --host 0.0.0.0 --port 8000
+```
+
+```bash
+.venv/bin/python tools/mock_robot.py --obstruct 0.4
+```
+
+```bash
+cd frontend && npm install && npm run dev        # http://localhost:5173
+```
+
+Then in the dashboard:
+
+1. Upload `tools/demo_map/demo.yaml` + `demo.pgm`.
+2. Set the dock pose (for the demo map: x = 0.45, y = 1.0, facing the left wall).
+3. Draw safe areas. Each one gets a viewing pose automatically; drag or rotate it to adjust.
+4. Run a **setup** patrol once to capture reference photos while the areas are clear.
+5. Run **patrol**. Obstructions show up under Alerts with the new photo next to the reference.
+
+`npm run build` writes `frontend/dist/`; when it exists the backend also serves the
+dashboard at http://localhost:8000.
+
+## Running on the TurtleBot 4
+
+The ROS side targets Ubuntu 22.04 + ROS 2 Humble with the TurtleBot 4 packages.
+
+### 1. Build the map (once)
+
+Drive the robot by hand while SLAM Toolbox builds the map, then save it:
+
+```bash
+ros2 launch turtlebot4_navigation slam.launch.py
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
+ros2 run nav2_map_server map_saver_cli -f ~/maps/floor
+```
+
+Upload `~/maps/floor.yaml` and `~/maps/floor.pgm` in the dashboard, set the dock pose
+(where the robot sits when docked, arrow pointing at the dock), and draw the safe areas.
+
+### 2. Build the package
+
+```bash
+cd ros2_ws
+rosdep install --from-paths src -y --ignore-src
+colcon build --symlink-install
+source install/setup.bash
+```
+
+### 3. Start everything
+
+On the robot / ROS machine:
+
+```bash
+ros2 launch turtlebot4_navigation localization.launch.py map:=$HOME/maps/floor.yaml
+ros2 launch turtlebot4_navigation nav2.launch.py
+ros2 launch aisle_guard aisle_guard.launch.py rosbridge:=true
+```
+
+On the laptop that runs the backend, point it at rosbridge and tell the robot how to
+reach the backend:
+
+```bash
+export AISLE_GUARD_ROSBRIDGE_URL=ws://<robot-ip>:9090
+export AISLE_GUARD_PUBLIC_URL=http://<laptop-ip>:8000
+.venv/bin/python -m uvicorn --app-dir backend app.main:app --host 0.0.0.0 --port 8000
+```
+
+Check the camera topics before the first run (`ros2 topic list`): TurtleBot 4's OAK-D
+may only publish RGB by default, and depth needs its pipeline enabled. Topic names, frames
+and every detection threshold are in `ros2_ws/src/aisle_guard/config/patrol_params.yaml`.
+
+## Evaluation
+
+After each trial, record the ground truth for each checkpoint result in the Patrol tab
+(obstructed or not, the measured object position, whether a person walked by). The
+dashboard's metrics panel and `tools/eval_metrics.py` compute the proposal's metrics:
+
+| Metric | Target |
+|---|---|
+| Detection rate | ≥ 90% |
+| False alarm rate (includes people walking by) | ≤ 10% |
+| Location error | < 0.3 m |
+| Checkpoint reach rate and docking success over 10 patrols | ≥ 90% |
+
+```bash
+.venv/bin/python tools/eval_metrics.py --map 1 --csv results.csv
+```
+
+## Tests
+
+```bash
+.venv/bin/python -m pytest backend/tests -q                  # backend
+.venv/bin/python -m pytest ros2_ws/src/aisle_guard/test -q   # LiDAR / visual check logic (no ROS needed)
+cd frontend && npx vitest run                                # pixel <-> map conversion
+```
+
+## Backend settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AISLE_GUARD_ROSBRIDGE_URL` | `ws://localhost:9090` | rosbridge_server websocket |
+| `AISLE_GUARD_PUBLIC_URL` | unset | backend URL sent to the robot in the start command |
+| `AISLE_GUARD_DATA_DIR` | `backend/data` | SQLite database, maps, photos |
+| `AISLE_GUARD_ROSBRIDGE_ENABLED` | `1` | set to `0` to run without any robot connection |
+| `AISLE_GUARD_PENDING_TIMEOUT` | `15` | seconds to wait for the robot to accept a run |
+
+## Who owns what
+
+See the table at the end of [docs/interfaces.md](docs/interfaces.md).

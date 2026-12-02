@@ -1,0 +1,89 @@
+# Aisle Guard patrol_node parameters.
+# Every key here has the same default in aisle_guard/patrol_node.py (PARAM_DEFAULTS).
+# Numbers may be written as int or float; the node casts them.
+# "/**/patrol_node" matches the node in any namespace (launch arg namespace:=...).
+/**/patrol_node:
+  ros__parameters:
+    # ---------------------------------------------------------------- topics
+    command_topic: /patrol/command
+    status_topic: /patrol/status
+    scan_topic: /scan
+    # Verify every camera topic on the robot with `ros2 topic list` (a namespaced robot
+    # adds a prefix, e.g. /robot1/scan).
+    rgb_topic: /oakd/rgb/preview/image_raw
+    rgb_info_topic: /oakd/rgb/preview/camera_info
+    # The TurtleBot 4 OAK-D may publish RGB only by default. To get depth, change the
+    # OAK-D pipeline in the turtlebot4 oakd config (e.g. an RGBD pipeline) and check the
+    # actual depth topic name; lower the resolution / rate if the bandwidth is too high.
+    # Set depth_enabled: false to run with LiDAR only.
+    depth_topic: /oakd/stereo/image_raw
+    depth_info_topic: /oakd/stereo/camera_info
+    map_topic: /map
+
+    # ---------------------------------------------------------------- frames / TF
+    map_frame: map
+    base_frame: base_link
+    tf_timeout: 0.1              # s, per lookup at the message stamp
+    # If the robot and the laptop clocks are not synced, stamp lookups fail and frames
+    # are skipped (the result then reports lidar_tf_failures). Prefer fixing the clocks
+    # (chrony); as a stopgap set this to true: the robot is stationary while observing,
+    # so the latest transform is close enough.
+    tf_fallback_to_latest: false
+
+    # ---------------------------------------------------------------- backend
+    backend_url: http://localhost:8000   # overridden by backend_url in the start command
+    http_timeout: 5.0
+    http_retries: 3
+
+    # ---------------------------------------------------------------- navigation
+    nav_timeout: 120.0           # s per goal before giving up (checkpoint -> unreachable)
+    settle_time: 1.0             # s to wait after arriving before observing
+    predock_distance: 0.6        # m in front of the dock pose before calling dock
+    set_initial_pose_from_dock: true
+    wait_for_nav2: true
+    localizer: amcl
+
+    # ---------------------------------------------------------------- safe area P'
+    default_margin: 0.12         # m, used when the command has no margin
+    area_cell: 0.02              # m, raster size of P'
+    use_static_map: true         # subtract /map obstacles (dilated by the margin)
+    static_occupied_threshold: 65
+    floor_z: 0.0                 # floor height in the map frame
+
+    # ---------------------------------------------------------------- LiDAR check
+    lidar_min_points: 5          # K: points inside P' for a frame to count as occupied
+    lidar_use_largest_cluster: true
+    lidar_cluster_link: 0.10     # m, max gap between points of one cluster
+
+    # ---------------------------------------------------------------- temporal filter
+    window_s: 3.0                # N
+    occupied_ratio: 0.8          # fraction of frames in the window that must be occupied
+    max_observe_s: 8.0           # N + 5 s; "clear" after this
+    min_frames_in_window: 3
+    early_clear: true            # stop at N s if no frame was occupied at all
+
+    # ---------------------------------------------------------------- depth check
+    depth_enabled: true
+    depth_max_rate: 5.0          # Hz, depth frames processed at most this often
+    depth_stride: 4              # use every 4th pixel in x and y
+    depth_z_min: 0.3             # m
+    depth_z_max: 3.0             # m
+    flying_pixel_threshold: 0.08 # relative depth jump on both sides
+    h_min: 0.04                  # m above the fitted floor
+    h_max: 1.0                   # m
+    fallback_h_min: 0.10         # m above map z when no floor plane is found
+    voxel_size: 0.05             # m
+    voxel_min_points: 2
+    depth_min_voxels: 6          # voxel threshold for a frame to count as occupied
+    ransac_enabled: true
+    ransac_iterations: 100
+    ransac_inlier_dist: 0.01     # m
+    ransac_max_tilt_deg: 10.0
+    floor_height_tolerance: 0.03 # m, plane height at the camera vs floor_z
+    floor_prefilter: 0.15        # m, only points this close to floor_z are RANSAC candidates
+    ransac_min_inliers: 200
+
+    # ---------------------------------------------------------------- photo
+    photo_wait_s: 1.0            # wait this long for a fresh RGB frame
+    photo_jpeg_quality: 85
+    draw_overlay: true
