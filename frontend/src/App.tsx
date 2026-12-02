@@ -1,74 +1,92 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import * as api from './lib/api';
 import type { AlertEvent, MapMeta } from './lib/api';
 import { HEALTH_POLL_MS } from './lib/constants';
 import { readStored, writeStored } from './lib/storage';
+import { navigate, paths, sectionOf, useRoute, type Section } from './lib/router';
 import { BusContext, MessageBus, useAisleSocket } from './lib/ws';
+import { BellIcon, IncidentIcon, LogoIcon, MapIcon, OverviewIcon, PatrolIcon } from './components/Icons';
+import { MapDefs } from './components/BuildingMap';
+import { Banner } from './components/ui';
+import { OverviewPage } from './pages/OverviewPage';
 import { MapPage } from './pages/MapPage';
+import { CheckpointPage } from './pages/CheckpointPage';
 import { PatrolPage } from './pages/PatrolPage';
-import { AlertsPage } from './pages/AlertsPage';
-
-type Tab = 'map' | 'patrol' | 'alerts';
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'map', label: '地圖與標註' },
-  { id: 'patrol', label: '巡邏' },
-  { id: 'alerts', label: '警報' },
-];
+import { IncidentsPage } from './pages/IncidentsPage';
+import { IncidentPage } from './pages/IncidentPage';
 
 type NotifState = NotificationPermission | 'unsupported';
 
-function initialTab(): Tab {
-  const t = readStored('aisle-guard.tab');
-  return t === 'patrol' || t === 'alerts' ? t : 'map';
+export interface Bridge {
+  connected: boolean;
+  url?: string | null;
 }
 
-function initialMapId(): number | null {
+const NAV: { id: Section; label: string; href: string; icon: ReactNode }[] = [
+  { id: 'overview', label: 'Overview', href: paths.overview(), icon: <OverviewIcon /> },
+  { id: 'maps', label: 'Maps and checkpoints', href: paths.maps(), icon: <MapIcon /> },
+  { id: 'patrols', label: 'Patrols', href: paths.patrols(), icon: <PatrolIcon /> },
+  { id: 'incidents', label: 'Incidents', href: paths.incidents(), icon: <IncidentIcon /> },
+];
+
+function storedMapId(): number | null {
   const v = readStored('aisle-guard.map');
   const n = v ? Number(v) : NaN;
   return Number.isFinite(n) ? n : null;
 }
 
-function StatusPill({ ok, label, title }: { ok: boolean | null; label: string; title?: string }) {
-  const cls = ok === null ? 'pill-unknown' : ok ? 'pill-ok' : 'pill-bad';
-  const text = ok === null ? '檢查中' : ok ? '已連線' : '未連線';
+function StatusLine({ ok, label, title }: { ok: boolean | null; label: string; title?: string }) {
+  const text = ok === null ? 'Checking' : ok ? 'Connected' : 'Not connected';
   return (
-    <span className={`pill ${cls}`} title={title}>
-      <span className="pill-dot" aria-hidden="true" />
-      {label}：{text}
-    </span>
+    <li className={`sys-line ${ok === null ? 'unknown' : ok ? 'ok' : 'bad'}`} title={title}>
+      <span className="sys-dot" aria-hidden="true" />
+      <span className="sys-label">{label}</span>
+      <span className="sys-value">{text}</span>
+    </li>
   );
 }
 
 export default function App() {
   const bus = useMemo(() => new MessageBus(), []);
-  const [tab, setTabState] = useState<Tab>(initialTab);
+  const route = useRoute();
+  const section = sectionOf(route);
   const [backendUp, setBackendUp] = useState<boolean | null>(null);
-  const [bridge, setBridge] = useState<{ connected: boolean; url?: string | null }>({ connected: false });
+  const [bridge, setBridge] = useState<Bridge>({ connected: false });
   const [maps, setMaps] = useState<MapMeta[]>([]);
-  const [mapId, setMapIdState] = useState<number | null>(initialMapId);
-  const [newAlerts, setNewAlerts] = useState(0);
+  const [mapsLoaded, setMapsLoaded] = useState(false);
+  const [preferredMapId, setPreferredMapId] = useState<number | null>(storedMapId);
+  const [openIncidents, setOpenIncidents] = useState(0);
   const [notif, setNotif] = useState<NotifState>(() =>
     typeof Notification === 'undefined' ? 'unsupported' : Notification.permission,
   );
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
 
-  const setTab = (t: Tab) => {
-    setTabState(t);
-    writeStored('aisle-guard.tab', t);
-    if (t === 'alerts') setNewAlerts(0);
-  };
+  // The map a page shows: the one in the URL, else the last one used, else the first.
+  const routeMapId = route.page === 'maps' || route.page === 'patrols' || route.page === 'checkpoint' ? route.mapId : null;
+  const mapId =
+    routeMapId ?? (preferredMapId !== null && maps.some((m) => m.id === preferredMapId) ? preferredMapId : maps[0]?.id ?? null);
+  const map = maps.find((m) => m.id === mapId) ?? null;
 
-  const setMapId = (id: number | null) => {
-    setMapIdState(id);
-    writeStored('aisle-guard.map', id === null ? null : String(id));
-  };
+  useEffect(() => {
+    if (routeMapId !== null && routeMapId !== preferredMapId) {
+      setPreferredMapId(routeMapId);
+      writeStored('aisle-guard.map', String(routeMapId));
+    }
+  }, [routeMapId, preferredMapId]);
+
+  const refreshIncidents = useCallback(async () => {
+    try {
+      setOpenIncidents((await api.listEvents({ unacked: true })).length);
+    } catch {
+      /* the backend banner covers this */
+    }
+  }, []);
 
   const notify = (ev: AlertEvent) => {
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
     try {
-      const where = ev.location ? `（${ev.location.x.toFixed(2)}, ${ev.location.y.toFixed(2)}）` : '';
-      new Notification('Aisle Guard：發現阻擋', { body: `${ev.area_name}${where}`, tag: `aisle-guard-${ev.id}` });
+      const where = ev.location ? ` at (${ev.location.x.toFixed(2)}, ${ev.location.y.toFixed(2)})` : '';
+      new Notification('Aisle Guard: zone blocked', { body: `${ev.area_name}${where}`, tag: `aisle-guard-${ev.id}` });
     } catch {
       /* some browsers only allow notifications from a service worker */
     }
@@ -77,7 +95,7 @@ export default function App() {
   const { connected: wsConnected } = useAisleSocket((m) => {
     if (m.type === 'bridge') setBridge((b) => ({ ...b, connected: m.data.connected }));
     if (m.type === 'alert') {
-      if (tabRef.current !== 'alerts') setNewAlerts((n) => n + 1);
+      void refreshIncidents();
       notify(m.data);
     }
     bus.emit(m);
@@ -106,33 +124,30 @@ export default function App() {
 
   const loadMaps = useCallback(async () => {
     try {
-      const ms = await api.listMaps();
-      setMaps(ms);
-      setMapIdState((cur) => {
-        const next = cur !== null && ms.some((m) => m.id === cur) ? cur : ms[0]?.id ?? null;
-        writeStored('aisle-guard.map', next === null ? null : String(next));
-        return next;
-      });
+      setMaps(await api.listMaps());
+      setMapsLoaded(true);
     } catch {
-      /* the "backend down" banner covers this */
+      /* the backend banner covers this */
     }
   }, []);
 
   useEffect(() => {
-    if (backendUp) void loadMaps();
-  }, [backendUp, loadMaps]);
-
-  const map = maps.find((m) => m.id === mapId) ?? null;
+    if (backendUp) {
+      void loadMaps();
+      void refreshIncidents();
+    }
+  }, [backendUp, loadMaps, refreshIncidents]);
 
   const onMapUploaded = (m: MapMeta) => {
     setMaps((ms) => [...ms.filter((x) => x.id !== m.id), m]);
-    setMapId(m.id);
+    navigate(paths.maps(m.id));
   };
   const onMapUpdated = (m: MapMeta) => setMaps((ms) => ms.map((x) => (x.id === m.id ? m : x)));
   const onMapDeleted = (id: number) => {
     const rest = maps.filter((x) => x.id !== id);
     setMaps(rest);
-    setMapId(rest[0]?.id ?? null);
+    navigate(paths.maps(rest[0]?.id ?? null));
+    void refreshIncidents();
   };
 
   const askNotify = async () => {
@@ -144,78 +159,96 @@ export default function App() {
     }
   };
 
+  let page: ReactNode;
+  switch (route.page) {
+    case 'overview':
+      page = <OverviewPage maps={maps} bridge={bridge} />;
+      break;
+    case 'maps':
+      page = (
+        <MapPage
+          key={mapId ?? 'none'}
+          map={map}
+          maps={maps}
+          mapsLoaded={mapsLoaded}
+          initialAreaId={route.areaId}
+          onMapUploaded={onMapUploaded}
+          onMapUpdated={onMapUpdated}
+          onMapDeleted={onMapDeleted}
+        />
+      );
+      break;
+    case 'checkpoint':
+      page = <CheckpointPage key={`${route.mapId}-${route.areaId}`} map={map} mapsLoaded={mapsLoaded} areaId={route.areaId} />;
+      break;
+    case 'patrols':
+      page = <PatrolPage key={mapId ?? 'none'} map={map} maps={maps} bridgeConnected={bridge.connected} />;
+      break;
+    case 'incidents':
+      page = <IncidentsPage maps={maps} />;
+      break;
+    case 'incident':
+      page = <IncidentPage key={route.id} id={route.id} maps={maps} onChanged={() => void refreshIncidents()} />;
+      break;
+  }
+
   return (
     <BusContext.Provider value={bus}>
-      <header className="app-header">
-        <div className="brand">
-          <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="7" />
-            <path d="M16 6 L25 10 V16 C25 21 21 25 16 27 C11 25 7 21 7 16 V10 Z" />
-          </svg>
-          <h1>Aisle Guard</h1>
-        </div>
-        <label className="map-select">
-          <span>地圖</span>
-          <select
-            value={mapId ?? ''}
-            onChange={(e) => setMapId(e.target.value ? Number(e.target.value) : null)}
-            disabled={maps.length === 0}
-          >
-            {maps.length === 0 && <option value="">（還沒有地圖）</option>}
-            {maps.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
+      <MapDefs />
+      <div className="app">
+        <nav className="sidebar" aria-label="Main menu">
+          <a className="brand" href={paths.overview()}>
+            <span className="brand-mark">
+              <LogoIcon />
+            </span>
+            <span className="brand-text">
+              <strong>Aisle Guard</strong>
+              <span>Safety patrol system</span>
+            </span>
+          </a>
+          <div className="nav-items">
+            {NAV.map((n) => (
+              <a
+                key={n.id}
+                href={n.id === 'maps' ? paths.maps(mapId) : n.id === 'patrols' ? paths.patrols(mapId) : n.href}
+                className={section === n.id ? 'nav-item active' : 'nav-item'}
+                aria-current={section === n.id ? 'page' : undefined}
+              >
+                {n.icon}
+                <span>{n.label}</span>
+                {n.id === 'incidents' && openIncidents > 0 && (
+                  <span className="nav-count" aria-label={`${openIncidents} open`}>
+                    {openIncidents}
+                  </span>
+                )}
+              </a>
             ))}
-          </select>
-        </label>
-        <div className="pills">
-          <StatusPill ok={backendUp} label="後端" />
-          <StatusPill ok={backendUp === null ? null : bridge.connected} label="rosbridge" title={bridge.url ?? undefined} />
-          <StatusPill ok={wsConnected} label="即時更新" />
-          {notif === 'default' && (
-            <button type="button" className="small" onClick={() => void askNotify()}>
-              開啟瀏覽器通知
-            </button>
+          </div>
+          <div className="sys-box">
+            <span className="sys-title">System</span>
+            <ul>
+              <StatusLine ok={backendUp} label="Backend" />
+              <StatusLine ok={backendUp === null ? null : bridge.connected} label="Robot link" title={bridge.url ?? undefined} />
+              <StatusLine ok={wsConnected} label="Live updates" />
+            </ul>
+            {notif === 'default' && (
+              <button type="button" className="sys-btn" onClick={() => void askNotify()}>
+                <BellIcon />
+                Turn on browser alerts
+              </button>
+            )}
+          </div>
+        </nav>
+
+        <main className="main">
+          {backendUp === false && (
+            <Banner>
+              Can't reach the backend server. Check that the backend is running at {api.API_TARGET_LABEL}.
+            </Banner>
           )}
-        </div>
-      </header>
-
-      <nav className="tabs" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            className={tab === t.id ? 'tab active' : 'tab'}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-            {t.id === 'alerts' && newAlerts > 0 && <span className="count">{newAlerts}</span>}
-          </button>
-        ))}
-      </nav>
-
-      {backendUp === false && (
-        <div className="banner banner-error app-banner" role="alert">
-          連不到後端伺服器。請確認 backend 正在執行：{api.API_TARGET_LABEL}
-        </div>
-      )}
-
-      <main className={`main main-${tab}`}>
-        {tab === 'map' && (
-          <MapPage
-            map={map}
-            hasMaps={maps.length > 0}
-            onMapUploaded={onMapUploaded}
-            onMapUpdated={onMapUpdated}
-            onMapDeleted={onMapDeleted}
-          />
-        )}
-        {tab === 'patrol' && <PatrolPage map={map} bridgeConnected={bridge.connected} />}
-        {tab === 'alerts' && <AlertsPage map={map} />}
-      </main>
+          {page}
+        </main>
+      </div>
     </BusContext.Provider>
   );
 }
