@@ -1,0 +1,19 @@
+# Things the LiDAR can't see, so they are missing from maps/floor.pgm. Map frame, meters.
+# tools/map_to_dxf.py maps/floor.pgm --yaml maps/floor.yaml --extra maps/floor_extra.yaml
+#     --out maps/floor_walls.dxf
+#
+# The robot's map has no wall here: LiDAR passes through glass. Nav2 may plan through it
+# unless the map or a keepout filter blocks it.
+lines:
+  - name: Lab glass door
+    layer: GLASS
+    points: [
+      [-9.142, -1.183], [-8.715, -1.198], [-8.744, -1.582], [-8.737, -1.942],
+      [-8.649, -3.128], [-8.617, -3.360], [-8.585, -3.442], [-8.577, -3.923],
+      [-8.537, -4.085], [-8.438, -4.301], [-8.431, -4.409], [-8.292, -4.586],
+      [-8.275, -4.632], [-8.283, -4.666], [-8.260, -4.715], [-8.074, -4.948],
+      [-7.890, -5.115], [-7.666, -5.268], [-7.331, -5.459], [-7.191, -5.566],
+      [-7.073, -5.682], [-6.899, -5.908], [-6.799, -6.006], [-6.761, -6.003],
+      [-6.709, -6.023], [-6.348, -6.259], [-6.119, -6.364], [-6.019, -6.376],
+      [-5.939, -6.359], [-5.822, -6.254], [-5.719, -6.287]
+    ]

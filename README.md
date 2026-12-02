@@ -75,7 +75,7 @@ can be set by typing its position in drawing coordinates.
 
 ```bash
 .venv/bin/python tools/make_demo_plan.py      # tools/demo_map/demo_plan.dxf, for the demo map
-.venv/bin/python tools/map_to_dxf.py maps/floor.pgm --yaml maps/floor.yaml --out maps/floor_walls.dxf --preview walls.png
+.venv/bin/python tools/map_to_dxf.py maps/floor.pgm --yaml maps/floor.yaml --extra maps/floor_extra.yaml --out maps/floor_walls.dxf --preview walls.png
 ```
 
 `map_to_dxf.py` traces the walls of a SLAM map into a clean DXF (furniture and other
@@ -85,6 +85,10 @@ inherits the map's errors, so it is a readable plan rather than an independent r
 that map it lines up with scale 0.001, rotation 0 and offset 0. Trace from the `.pgm` and
 `.yaml`, not a screenshot: a screenshot's zoom can't be read from the picture (pass
 `--cell-px` if you must).
+Glass walls and doors are invisible to the LiDAR, so they are missing from the map; draw
+them in `maps/floor_extra.yaml` (map-frame meters) and `--extra` adds them on their own
+layer. The lab's glass door is there. The robot's map still has no wall at that door, so
+Nav2 can plan through it unless the map or a keepout filter blocks it.
 
 ### Dock check
 

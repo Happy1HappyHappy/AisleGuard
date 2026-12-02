@@ -11,7 +11,16 @@ The plan comes out in the map frame, so with --yaml it lines up with the map exa
 errors: it is easier to read than the raw map, but it is not an independent survey.
 
     .venv/bin/pip install ezdxf
-    .venv/bin/python tools/map_to_dxf.py maps/floor.pgm --yaml maps/floor.yaml --out maps/floor_walls.dxf
+    .venv/bin/python tools/map_to_dxf.py maps/floor.pgm --yaml maps/floor.yaml \
+        --extra maps/floor_extra.yaml --out maps/floor_walls.dxf
+
+Things the LiDAR can't see (glass walls and doors) are missing from the map. Draw them in
+an --extra YAML file, in map-frame meters, and they are added on their own layer:
+
+    lines:
+      - name: Lab glass door
+        layer: GLASS
+        points: [[-9.13, -1.12], [-8.72, -1.19], ...]
 
 Use the map file itself. A screenshot of a map works only when you say how many screen
 pixels one map cell takes (`--cell-px`, may be fractional, e.g. 3.8 on a zoomed Retina
@@ -26,6 +35,7 @@ import math
 from pathlib import Path
 
 import ezdxf
+from ezdxf.enums import TextEntityAlignment
 import numpy as np
 import yaml
 from PIL import Image, ImageDraw
@@ -160,6 +170,18 @@ def regularize(pts, theta0, snap_deg, merge_dist):
     return out
 
 
+def load_extras(path: Path) -> list[dict]:
+    """Hand-drawn lines from a YAML file: [{name, layer, points: [[x, y], ...]}] in meters."""
+    data = yaml.safe_load(Path(path).read_text()) or {}
+    out = []
+    for i, item in enumerate(data.get("lines", [])):
+        pts = [(float(x), float(y)) for x, y in item["points"]]
+        if len(pts) < 2:
+            raise SystemExit(f"{path}: line {i + 1} needs at least 2 points")
+        out.append({"name": str(item.get("name", "")), "layer": str(item.get("layer", "EXTRA")).upper(), "points": pts})
+    return out
+
+
 def trace(args: argparse.Namespace) -> None:
     gray = np.asarray(Image.open(args.image).convert("L")).astype(np.int16)
     classes = np.where(gray <= args.occ_max, 0, np.where(gray >= args.free_min, 1, 2))
@@ -269,6 +291,23 @@ def trace(args: argparse.Namespace) -> None:
         msp.add_lwpolyline(mm(run), close=run[0] == run[-1] and len(run) > 3, dxfattribs={"layer": "WALLS"})
     for run in open_runs:
         msp.add_lwpolyline(mm(run), dxfattribs={"layer": "UNEXPLORED_EDGES"})
+    extras = load_extras(args.extra) if args.extra else []
+    for item in extras:
+        if item["layer"] not in doc.layers:
+            doc.layers.add(item["layer"], color=4, lineweight=50)
+        msp.add_lwpolyline(mm(item["points"]), dxfattribs={"layer": item["layer"]})
+        if item["name"]:
+            line = LineString(item["points"])
+            mid = line.interpolate(0.5, normalized=True)
+            a = line.interpolate(0.45, normalized=True)
+            b = line.interpolate(0.55, normalized=True)
+            angle = math.degrees(math.atan2(b.y - a.y, b.x - a.x))
+            if angle > 90 or angle < -90:
+                angle += 180
+            msp.add_text(item["name"], height=200, dxfattribs={"layer": item["layer"], "rotation": angle}).set_placement(
+                (mid.x * 1000, mid.y * 1000 + 150), align=TextEntityAlignment.BOTTOM_CENTER
+            )
+        print(f"added {item['name'] or 'line'} on layer {item['layer']} ({LineString(item['points']).length:.2f} m)")
     minx, miny, _, _ = polys.bounds
     note = f"Walls traced from {Path(args.image).name}, {res} m per cell" + ("" if args.yaml else " (assumed)")
     msp.add_text(note, height=250, dxfattribs={"layer": "NOTES"}).set_placement((minx * 1000, miny * 1000 - 600))
@@ -286,6 +325,8 @@ def trace(args: argparse.Namespace) -> None:
             draw.line([to_px(p) for p in run], fill=(120, 160, 230), width=2)
         for run in wall_runs:
             draw.line([to_px(p) for p in run], fill=(230, 60, 20), width=4)
+        for item in extras:
+            draw.line([to_px(p) for p in item["points"]], fill=(20, 150, 220), width=4)
         img.save(args.preview)
         print(f"wrote {args.preview}")
 
@@ -299,6 +340,7 @@ def main() -> None:
                         help="image px per map cell: 1 for the map file, more for a zoomed screenshot")
     parser.add_argument("--out", type=Path, help="output .dxf (default: next to the image)")
     parser.add_argument("--preview", type=Path, help="also write a PNG with the traced walls")
+    parser.add_argument("--extra", type=Path, help="YAML with hand-drawn lines to add (glass walls, doors)")
     parser.add_argument("--occ-max", type=int, default=100, help="gray value at or below = occupied")
     parser.add_argument("--free-min", type=int, default=250, help="gray value at or above = free")
     parser.add_argument("--min-area", type=float, default=2.0, help="drop free patches smaller than this (m²)")
