@@ -11,8 +11,21 @@ The plan comes out in the map frame, so with --yaml it lines up with the map exa
 errors: it is easier to read than the raw map, but it is not an independent survey.
 
     .venv/bin/pip install ezdxf
-    .venv/bin/python tools/map_to_dxf.py ~/maps/floor.pgm --yaml ~/maps/floor.yaml
-    .venv/bin/python tools/map_to_dxf.py screenshot.png --resolution 0.05    # cell size auto-detected
+    .venv/bin/python tools/map_to_dxf.py maps/floor.pgm --yaml maps/floor.yaml \
+        --extra maps/floor_extra.yaml --out maps/floor_walls.dxf
+
+Things the LiDAR can't see (glass walls and doors) are missing from the map. Draw them in
+an --extra YAML file, in map-frame meters, and they are added on their own layer:
+
+    lines:
+      - name: Lab glass door
+        layer: GLASS
+        points: [[-9.13, -1.12], [-8.72, -1.19], ...]
+
+Use the map file itself. A screenshot of a map works only when you say how many screen
+pixels one map cell takes (`--cell-px`, may be fractional, e.g. 3.8 on a zoomed Retina
+view): the scale of a screenshot cannot be read from the picture, and guessing it is how
+a plan ends up twice its real size.
 """
 
 from __future__ import annotations
@@ -22,6 +35,7 @@ import math
 from pathlib import Path
 
 import ezdxf
+from ezdxf.enums import TextEntityAlignment
 import numpy as np
 import yaml
 from PIL import Image, ImageDraw
@@ -30,24 +44,24 @@ from shapely.geometry import LineString, MultiPolygon, Polygon, box
 from shapely.ops import unary_union
 
 
-def detect_cell_px(classes: np.ndarray, max_k: int = 8) -> tuple[int, int, int]:
-    """Screen pixels per map cell for a zoomed screenshot (1 for the original image)."""
-    best = (1, 0, 0)
-    for k in range(2, max_k + 1):
-        for py in range(k):
-            for px in range(k):
-                c = classes[py:, px:]
-                h, w = (c.shape[0] // k) * k, (c.shape[1] // k) * k
-                if h == 0 or w == 0:
-                    continue
-                b = c[:h, :w].reshape(h // k, k, w // k, k)
-                if (b == b[:, :1, :, :1]).all(axis=(1, 3)).mean() > 0.995:
-                    best = (k, px, py)
-                    break
-            else:
-                continue
-            break
-    return best
+def looks_zoomed(classes: np.ndarray) -> bool:
+    """True when neighboring pixels come in 2 x 2 blocks, i.e. the image is a zoomed view.
+
+    It only says *that* the image was enlarged, not by how much: a 3.8x zoom also passes
+    this test, so the factor has to come from the user (--cell-px).
+    """
+    h, w = (classes.shape[0] // 2) * 2, (classes.shape[1] // 2) * 2
+    if h == 0 or w == 0:
+        return False
+    b = classes[:h, :w].reshape(h // 2, 2, w // 2, 2)
+    return bool((b == b[:, :1, :, :1]).all(axis=(1, 3)).mean() > 0.99)
+
+
+def resample(classes: np.ndarray, cell_px: float) -> np.ndarray:
+    """One sample per map cell, at the cell centers, for an image enlarged by `cell_px`."""
+    rows = np.floor((np.arange(int(classes.shape[0] / cell_px)) + 0.5) * cell_px).astype(int)
+    cols = np.floor((np.arange(int(classes.shape[1] / cell_px)) + 0.5) * cell_px).astype(int)
+    return classes[np.ix_(rows, cols)]
 
 
 def mask_to_polygons(mask: np.ndarray, res: float, origin: tuple[float, float]) -> MultiPolygon:
@@ -156,6 +170,18 @@ def regularize(pts, theta0, snap_deg, merge_dist):
     return out
 
 
+def load_extras(path: Path) -> list[dict]:
+    """Hand-drawn lines from a YAML file: [{name, layer, points: [[x, y], ...]}] in meters."""
+    data = yaml.safe_load(Path(path).read_text()) or {}
+    out = []
+    for i, item in enumerate(data.get("lines", [])):
+        pts = [(float(x), float(y)) for x, y in item["points"]]
+        if len(pts) < 2:
+            raise SystemExit(f"{path}: line {i + 1} needs at least 2 points")
+        out.append({"name": str(item.get("name", "")), "layer": str(item.get("layer", "EXTRA")).upper(), "points": pts})
+    return out
+
+
 def trace(args: argparse.Namespace) -> None:
     gray = np.asarray(Image.open(args.image).convert("L")).astype(np.int16)
     classes = np.where(gray <= args.occ_max, 0, np.where(gray >= args.free_min, 1, 2))
@@ -167,10 +193,17 @@ def trace(args: argparse.Namespace) -> None:
         origin = (float(meta["origin"][0]), float(meta["origin"][1]))
         if abs(float(meta["origin"][2])) > 1e-9:
             print("note: the map origin has a yaw; the plan ignores it")
-    k, px, py = (args.cell_px, 0, 0) if args.cell_px else detect_cell_px(classes)
-    if k > 1:
-        classes = classes[py + k // 2 :: k, px + k // 2 :: k]
-    print(f"{k} image px per map cell -> grid {classes.shape[1]} x {classes.shape[0]} cells at {res} m")
+    if args.cell_px <= 0:
+        raise SystemExit("--cell-px must be positive")
+    if args.cell_px == 1 and looks_zoomed(classes):
+        print("warning: this image looks like a zoomed screenshot (pixels come in blocks). The plan's scale "
+              "will be wrong unless you pass --cell-px (screen px per map cell), or better, use the map's "
+              ".pgm and .yaml.")
+    if not args.yaml and args.cell_px == 1:
+        print(f"note: no --yaml, so {res} m per cell and origin (0, 0) are assumed")
+    if args.cell_px != 1:
+        classes = resample(classes, args.cell_px)
+    print(f"{args.cell_px:g} image px per map cell -> grid {classes.shape[1]} x {classes.shape[0]} cells at {res} m")
 
     occ, free = classes == 0, classes == 1
     # Floor = explored free space with everything standing inside it filled in.
@@ -258,6 +291,23 @@ def trace(args: argparse.Namespace) -> None:
         msp.add_lwpolyline(mm(run), close=run[0] == run[-1] and len(run) > 3, dxfattribs={"layer": "WALLS"})
     for run in open_runs:
         msp.add_lwpolyline(mm(run), dxfattribs={"layer": "UNEXPLORED_EDGES"})
+    extras = load_extras(args.extra) if args.extra else []
+    for item in extras:
+        if item["layer"] not in doc.layers:
+            doc.layers.add(item["layer"], color=4, lineweight=50)
+        msp.add_lwpolyline(mm(item["points"]), dxfattribs={"layer": item["layer"]})
+        if item["name"]:
+            line = LineString(item["points"])
+            mid = line.interpolate(0.5, normalized=True)
+            a = line.interpolate(0.45, normalized=True)
+            b = line.interpolate(0.55, normalized=True)
+            angle = math.degrees(math.atan2(b.y - a.y, b.x - a.x))
+            if angle > 90 or angle < -90:
+                angle += 180
+            msp.add_text(item["name"], height=200, dxfattribs={"layer": item["layer"], "rotation": angle}).set_placement(
+                (mid.x * 1000, mid.y * 1000 + 150), align=TextEntityAlignment.BOTTOM_CENTER
+            )
+        print(f"added {item['name'] or 'line'} on layer {item['layer']} ({LineString(item['points']).length:.2f} m)")
     minx, miny, _, _ = polys.bounds
     note = f"Walls traced from {Path(args.image).name}, {res} m per cell" + ("" if args.yaml else " (assumed)")
     msp.add_text(note, height=250, dxfattribs={"layer": "NOTES"}).set_placement((minx * 1000, miny * 1000 - 600))
@@ -275,6 +325,8 @@ def trace(args: argparse.Namespace) -> None:
             draw.line([to_px(p) for p in run], fill=(120, 160, 230), width=2)
         for run in wall_runs:
             draw.line([to_px(p) for p in run], fill=(230, 60, 20), width=4)
+        for item in extras:
+            draw.line([to_px(p) for p in item["points"]], fill=(20, 150, 220), width=4)
         img.save(args.preview)
         print(f"wrote {args.preview}")
 
@@ -284,9 +336,11 @@ def main() -> None:
     parser.add_argument("image", type=Path, help="map .pgm/.png, or a screenshot of one")
     parser.add_argument("--yaml", type=Path, help="map .yaml (gives resolution and origin)")
     parser.add_argument("--resolution", type=float, default=0.05, help="m per cell without --yaml")
-    parser.add_argument("--cell-px", type=int, default=0, help="image px per map cell (0 = detect)")
+    parser.add_argument("--cell-px", type=float, default=1.0,
+                        help="image px per map cell: 1 for the map file, more for a zoomed screenshot")
     parser.add_argument("--out", type=Path, help="output .dxf (default: next to the image)")
     parser.add_argument("--preview", type=Path, help="also write a PNG with the traced walls")
+    parser.add_argument("--extra", type=Path, help="YAML with hand-drawn lines to add (glass walls, doors)")
     parser.add_argument("--occ-max", type=int, default=100, help="gray value at or below = occupied")
     parser.add_argument("--free-min", type=int, default=250, help="gray value at or above = free")
     parser.add_argument("--min-area", type=float, default=2.0, help="drop free patches smaller than this (m²)")
