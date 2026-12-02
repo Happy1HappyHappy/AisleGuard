@@ -26,7 +26,7 @@ against that file.
 | `backend/` | FastAPI server: Maps object, coordinate transfer, viewing-pose search, patrol runs, events, metrics |
 | `frontend/` | React + Vite dashboard |
 | `ros2_ws/src/aisle_guard/` | ROS 2 Humble package: `patrol_node`, LiDAR check, visual check |
-| `tools/` | `mock_robot.py` (fake rosbridge + robot), `make_demo_map.py`, `eval_metrics.py` |
+| `tools/` | `mock_robot.py` (fake rosbridge + robot), `make_demo_map.py`, `make_demo_plan.py` (CAD plan of the demo building), `map_to_dxf.py` (trace a map's walls into a CAD plan), `eval_metrics.py` |
 | `docs/interfaces.md` | interface contract |
 
 ## Quick start without a robot
@@ -62,6 +62,36 @@ Then in the dashboard:
 3. **Draw clear zone** for each safe area. Each one gets a viewing pose automatically; drag or rotate it to adjust.
 4. In **Patrols**, start a **Setup run** once to capture reference photos while the areas are clear.
 5. **Start patrol**. Obstructions show up under **Incidents** with the new photo next to the reference.
+
+### Floor plan layer
+
+A CAD drawing (ASCII `.dxf`) or an image (`.png`, `.jpg`, `.svg`) can be shown over a map,
+so the dock, zones and viewing poses can be placed against a drawing you trust. Only
+people see it; the robot keeps using the SLAM map. In **Maps and checkpoints**, use
+**Upload floor plan**, then align it by hand: drag it, turn it with the round handle, type
+exact numbers, or **Match points** (click a corner on the plan, then the same corner on the
+map; two pairs place it). A DXF keeps its own scale from its units. Once aligned, the dock
+can be set by typing its position in drawing coordinates.
+
+```bash
+.venv/bin/python tools/make_demo_plan.py      # tools/demo_map/demo_plan.dxf, for the demo map
+.venv/bin/python tools/map_to_dxf.py ~/maps/floor.pgm --yaml ~/maps/floor.yaml --preview walls.png
+```
+
+`map_to_dxf.py` traces the walls of a SLAM map into a clean DXF (furniture and other
+obstacles inside the room are left out). It is handy when there is no drawing, but it
+inherits the map's errors, so it is a readable plan rather than an independent reference.
+
+### Dock check
+
+The dock pose is marked by hand, so before leaving the dock the robot matches its LiDAR
+against the map around that pose (±0.5 m, ±20°). Slightly off: it uses the pose it
+measured and the dashboard offers to save it. Too far off: it stays on the dock and the
+run fails with an explanation. Try it without a robot:
+
+```bash
+.venv/bin/python tools/mock_robot.py --true-dock 0.65,1.1,175   # where the dock really is
+```
 
 `npm run build` writes `frontend/dist/`; when it exists the backend also serves the
 dashboard at http://localhost:8000.
@@ -114,6 +144,8 @@ export AISLE_GUARD_PUBLIC_URL=http://<laptop-ip>:8000
 Check the camera topics before the first run (`ros2 topic list`): TurtleBot 4's OAK-D
 may only publish RGB by default, and depth needs its pipeline enabled. Topic names, frames
 and every detection threshold are in `ros2_ws/src/aisle_guard/config/patrol_params.yaml`.
+The dock check (`dock_check_*`) needs the map on `/map` and the laser's TF; without them it
+is skipped and the marked dock pose is used as before.
 
 ## Evaluation
 

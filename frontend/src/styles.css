@@ -1648,6 +1648,117 @@ input[type='radio'] {
   stroke-width: 1.5;
 }
 
+/* Floor plan layer: amber, so it reads against the navy map and the pale SLAM walls. */
+.plan-lines {
+  fill: none;
+  stroke: #ffc857;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.plan-text {
+  fill: #ffc857;
+  font-family: var(--font);
+  font-weight: 500;
+}
+.plan-frame {
+  fill: rgba(255, 200, 87, 0.05);
+  stroke: #ffc857;
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+  pointer-events: none;
+}
+.plan-arm {
+  stroke: #ffc857;
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.plan-center {
+  fill: #ffc857;
+  pointer-events: none;
+}
+.plan-handle {
+  fill: #ffffff;
+  stroke: #b27a00;
+  stroke-width: 2;
+  cursor: grab;
+}
+.pair-link {
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  pointer-events: none;
+}
+.pair-plan {
+  fill: rgba(255, 200, 87, 0.35);
+  stroke: #ffc857;
+  stroke-width: 2;
+  pointer-events: none;
+}
+.pair-map {
+  fill: rgba(143, 211, 255, 0.35);
+  stroke: var(--sky);
+  stroke-width: 2;
+  pointer-events: none;
+}
+.pair-num {
+  fill: #ffffff;
+  font-weight: 700;
+  font-family: var(--font);
+  pointer-events: none;
+}
+.card-active {
+  border-color: #e0a92e;
+  box-shadow: 0 0 0 3px rgba(255, 200, 87, 0.25);
+}
+.pair-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.stepper {
+  padding-right: 0;
+}
+.stepper input {
+  text-align: right;
+  width: 100%;
+  padding: 0 6px;
+}
+.stepper > span {
+  padding: 0 6px 0 2px;
+}
+.stepper .step {
+  min-height: 42px;
+  min-width: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+}
+.stepper .step:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+input[type='range'] {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  accent-color: var(--navy);
+}
+kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 1px 5px;
+  border: 1px solid var(--border-input);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface);
+}
+
 /* ---------------------------------------------------------------- checkpoint settings */
 
 .info-box {
@@ -2095,4 +2206,58 @@ a.cp-chip:hover {
     flex: 1 1 100%;
     border-radius: 12px;
   }
+}
+
+/* ---------------------------------------------------------------- dock check */
+
+.dock-card {
+  gap: 10px;
+}
+.dock-card p {
+  font-size: 13px;
+}
+.dock-warn {
+  background: var(--amber-weak);
+  border-color: #f0c674;
+}
+.dock-warn .alert-head strong {
+  color: #6b4200;
+}
+.dock-bad {
+  background: var(--orange-weak);
+  border-color: var(--orange-border);
+}
+.dock-bad .alert-head strong {
+  color: var(--orange-title);
+}
+.dock-card .primary {
+  align-self: flex-start;
+}
+.dock.measured rect {
+  fill: none;
+  stroke: var(--sky);
+  stroke-width: 2;
+  stroke-dasharray: 3 2;
+}
+.dock.measured line {
+  stroke: var(--sky);
+  stroke-width: 2;
+}
+.dock.measured .measured-link {
+  stroke: var(--sky);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.dock-line {
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.dock-line-corrected {
+  background: var(--amber-weak);
+  color: #6b4200;
+}
+.dock-line-failed {
+  background: var(--orange-weak);
+  color: var(--orange-title);
 }

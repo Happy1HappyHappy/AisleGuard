@@ -54,6 +54,8 @@ class Run(BaseModel):
     total: int | None
     message: str
     docked: bool | None
+    # The robot's check of the dock pose before undocking (docs/interfaces.md §1.2).
+    dock_check: dict[str, Any] | None = None
     started_at: str
     ended_at: str | None
     results: list[CheckpointResult] = Field(default_factory=list)
@@ -134,6 +136,7 @@ class PatrolStore:
             total=row["total"],
             message=row["message"],
             docked=None if row["docked"] is None else bool(row["docked"]),
+            dock_check=json.loads(row["dock_check"]) if row["dock_check"] else None,
             started_at=row["started_at"],
             ended_at=row["ended_at"],
             results=results or [],
@@ -173,12 +176,15 @@ class PatrolStore:
         columns = {
             "state": "state", "checkpoint_id": "checkpoint_id", "index": "idx",
             "total": "total", "message": "message", "docked": "docked", "ended_at": "ended_at",
+            "dock_check": "dock_check",
         }
         sets, values = [], []
         for key, value in fields.items():
             if key not in columns:
                 raise KeyError(key)
             sets.append(f"{columns[key]} = ?")
+            if key == "dock_check":
+                value = None if value is None else json.dumps(value)
             values.append(int(value) if isinstance(value, bool) else value)
         if sets:
             self.db.execute(f"UPDATE runs SET {', '.join(sets)} WHERE id = ?", (*values, run_id))

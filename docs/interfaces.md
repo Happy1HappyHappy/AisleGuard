@@ -124,6 +124,37 @@ Published on every state change and once per finished checkpoint.
   the new `run_id`.
 - On the terminal message, `detail` may include `{"docked": true}`; the backend stores it
   for the docking success metric.
+- **Dock check.** When the robot starts docked, it first matches its LiDAR scan against the
+  map at `dock_pose`, searching ±0.5 m / ±20° around it (`dock_check_*` parameters). It
+  reports the outcome as `detail.dock_check` on a second `starting` message and again on
+  the terminal message:
+
+  ```json
+  {
+    "status": "corrected",
+    "marked": {"x": 0.45, "y": 1.0, "yaw": 3.1416},
+    "measured": {"x": 0.62, "y": 1.11, "yaw": 3.05},
+    "offset_m": 0.203,
+    "offset_deg": 5.2,
+    "match": 0.93,
+    "match_at_marked": 0.41,
+    "points": 360,
+    "message": "the marked dock is 0.20 m and 5.2° from where the robot really is; ..."
+  }
+  ```
+
+  - `"ok"`: the scan fits within 0.10 m / 5° of `dock_pose`. The robot localizes at
+    `measured`.
+  - `"corrected"`: the best fit is further away but inside the search window. The robot
+    localizes at `measured`, also uses it to dock at the end of the run, and the dashboard
+    offers to save it as the map's dock pose.
+  - `"failed"`: nothing in the window fits (or two different places fit equally well).
+    The robot **does not undock**. The run ends `failed` with `detail.docked: true` and a
+    `message` starting with `did not leave the dock:`. `measured` and the offsets are `null`.
+
+  `match` is the share of scan points within 10 cm of a map wall at `measured`, and
+  `match_at_marked` the same at `dock_pose`. Without a map, a scan or the laser's TF, the
+  check is skipped and no `dock_check` is sent.
 
 The backend records results from this topic; the robot does **not** need to send results
 over HTTP. Only photos go over HTTP.
@@ -311,6 +342,7 @@ Run = {
   "total": 4,
   "message": "",
   "docked": null,
+  "dock_check": null,
   "started_at": "2026-12-01T13:00:00",
   "ended_at": null,
   "results": [CheckpointResult]
@@ -329,7 +361,8 @@ CheckpointResult = {
 }
 ```
 
-Before the robot answers, a new run has `state: "pending"`.
+Before the robot answers, a new run has `state: "pending"`. `dock_check` is the robot's
+dock check for this run (§1.2), or `null` if it did not run one.
 
 `ground_truth` is `null` until someone records it for evaluation:
 
@@ -381,6 +414,43 @@ Event = {
 
 Only patrol-mode results with `ground_truth` count toward detection, false alarm and
 location error. Values are `null` when there is no data yet.
+
+### 3.8 Floor plan layer
+
+A human-readable drawing (CAD export or image) shown over a map so people can place the
+dock, zones and viewing poses against it. The robot never uses it. One per map.
+
+| method & path | body | response |
+|---|---|---|
+| `PUT /api/maps/{map_id}/floorplan` | multipart: `file` (.dxf ASCII, .png, .jpg or .svg, ≤ 25 MB) | `FloorPlan` (replaces any old one; `transform` resets to `null`) |
+| `GET /api/maps/{map_id}/floorplan` | | `FloorPlan`, 404 if none |
+| `PATCH /api/maps/{map_id}/floorplan` | any of `transform`, `opacity` | `FloorPlan` |
+| `DELETE /api/maps/{map_id}/floorplan` | | 204 |
+| `GET /api/maps/{map_id}/floorplan/file` | | the uploaded file |
+
+```json
+FloorPlan = {
+  "map_id": 1,
+  "filename": "ground-floor.dxf",
+  "kind": "dxf",
+  "file_url": "/api/maps/1/floorplan/file",
+  "transform": {"scale": 0.001, "rotation": 1.5708, "tx": 2.4, "ty": -0.8},
+  "opacity": 0.7,
+  "created_at": "...",
+  "updated_at": "..."
+}
+```
+
+`kind` is `"dxf"` or `"image"`. Plan coordinates are DXF drawing units (y up), or image
+pixels with y flipped to point up (column `u`, row `v` is the plan point `(u, -v)`).
+`transform` maps a plan point `p` to the map frame:
+
+```
+map = scale · R(rotation) · p + (tx, ty)
+```
+
+`scale` is map meters per plan unit (0.001 for a DXF drawn in millimeters), `rotation` is
+in radians. `transform` is `null` until someone aligns the plan in the dashboard.
 
 ---
 

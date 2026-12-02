@@ -3,7 +3,7 @@ import * as api from '../lib/api';
 import type { AlertEvent, MapMeta } from '../lib/api';
 import type { Bridge } from '../App';
 import { DETECTED_BY_LABEL, RUN_STATE_LABEL, TERMINAL_STATES } from '../lib/constants';
-import { elapsedMs, formatClock, formatDuration, formatNow, formatTime, plural } from '../lib/storage';
+import { elapsedMs, fmt, formatClock, formatDuration, formatNow, formatTime, plural } from '../lib/storage';
 import { navigate, paths } from '../lib/router';
 import { loadSummary, robotPose, type MapSummary } from '../lib/summary';
 import { useWsMessages } from '../lib/ws';
@@ -414,6 +414,12 @@ function RobotCard({ summary, bridge }: { summary: MapSummary | null; bridge: Br
     state = last && last.docked === false ? 'Not docked' : 'Docked';
     detail = summary ? `At the dock on ${summary.map.name}.` : 'Waiting for a map.';
     if (last && last.docked === false) detail = `The last run on ${summary?.map.name} ended without docking.`;
+    if (last?.dock_check?.status === 'failed') {
+      state = 'Stayed docked';
+      detail = `The last patrol on ${summary?.map.name} did not start: the marked dock does not match the LiDAR. Fix it on Maps and checkpoints.`;
+    } else if (last?.dock_check?.status === 'corrected') {
+      detail += ` The dock is marked ${fmt(last.dock_check.offset_m, 2)} m off; review it on Maps and checkpoints.`;
+    }
   }
   const progress = run?.total ? Math.min(1, ((run.index ?? 0) + (run.state === 'observing' ? 0.5 : 0)) / run.total) : run ? 0 : null;
   return (
@@ -451,8 +457,11 @@ function LastPatrolCard({ list }: { list: MapSummary[] }) {
             <strong>{formatClock(last.r.started_at)}</strong> {last.s.map.name}
           </p>
           <p className="muted small">
-            {RUN_STATE_LABEL[last.r.state] ?? last.r.state} after {formatDuration(elapsedMs(last.r.started_at, last.r.ended_at))}
-            {last.r.docked === true ? ', docked again.' : last.r.docked === false ? ', but docking failed.' : '.'}
+            {last.r.dock_check?.status === 'failed'
+              ? 'Did not leave the dock: the marked dock pose did not match the LiDAR.'
+              : `${RUN_STATE_LABEL[last.r.state] ?? last.r.state} after ${formatDuration(elapsedMs(last.r.started_at, last.r.ended_at))}${
+                  last.r.docked === true ? ', docked again.' : last.r.docked === false ? ', but docking failed.' : '.'
+                }`}
           </p>
         </>
       )}

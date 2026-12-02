@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import * as api from './lib/api';
 import type { AlertEvent, MapMeta } from './lib/api';
-import { HEALTH_POLL_MS } from './lib/constants';
+import { HEALTH_POLL_MS, TERMINAL_STATES } from './lib/constants';
 import { readStored, writeStored } from './lib/storage';
 import { navigate, paths, sectionOf, useRoute, type Section } from './lib/router';
 import { BusContext, MessageBus, useAisleSocket } from './lib/ws';
@@ -92,8 +92,11 @@ export default function App() {
     }
   };
 
+  const loadMapsRef = useRef<() => Promise<void>>(async () => {});
   const { connected: wsConnected } = useAisleSocket((m) => {
     if (m.type === 'bridge') setBridge((b) => ({ ...b, connected: m.data.connected }));
+    // Someone may have moved the dock from another tab: refresh maps when a run starts or ends.
+    if (m.type === 'run' && (m.data.state === 'pending' || TERMINAL_STATES.has(m.data.state))) void loadMapsRef.current();
     if (m.type === 'alert') {
       void refreshIncidents();
       notify(m.data);
@@ -130,6 +133,7 @@ export default function App() {
       /* the backend banner covers this */
     }
   }, []);
+  loadMapsRef.current = loadMaps;
 
   useEffect(() => {
     if (backendUp) {
@@ -137,6 +141,15 @@ export default function App() {
       void refreshIncidents();
     }
   }, [backendUp, loadMaps, refreshIncidents]);
+
+  // A link to a map this page hasn't seen (made in another tab, say): fetch the list once more.
+  const refetchedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (!mapsLoaded || routeMapId === null || maps.some((m) => m.id === routeMapId)) return;
+    if (refetchedFor.current === routeMapId) return;
+    refetchedFor.current = routeMapId;
+    void loadMaps();
+  }, [mapsLoaded, routeMapId, maps, loadMaps]);
 
   const onMapUploaded = (m: MapMeta) => {
     setMaps((ms) => [...ms.filter((x) => x.id !== m.id), m]);

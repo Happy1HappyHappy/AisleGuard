@@ -7,6 +7,7 @@ from fastapi import Request
 
 from .config import Settings
 from .db import Database
+from .floorplan import FloorPlanStore
 from .map_service import MapService
 from .maps_object import MapsObject
 from .notify import Hub
@@ -19,6 +20,7 @@ class Services:
     settings: Settings
     db: Database
     maps: MapsObject
+    floorplans: FloorPlanStore
     store: PatrolStore
     map_service: MapService
     hub: Hub

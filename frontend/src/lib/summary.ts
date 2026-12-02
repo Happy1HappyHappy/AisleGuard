@@ -76,5 +76,7 @@ export function robotPose(s: MapSummary): { x: number; y: number } | null {
   }
   const last = s.runs[0];
   if (last && last.docked === false) return null;
-  return s.map.dock_pose;
+  // The robot measured where the dock really is; if it couldn't, its position is unknown.
+  if (last?.dock_check?.status === 'failed') return null;
+  return last?.dock_check?.measured ?? s.map.dock_pose;
 }
