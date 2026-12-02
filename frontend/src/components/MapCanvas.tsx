@@ -41,6 +41,10 @@ interface Props {
   /** Changing this re-fits the view (e.g. the map id). */
   fitKey?: string | number;
   cursor?: string;
+  /** Draw the map image (the "Map" layer). */
+  showImage?: boolean;
+  /** Grid spacing in image pixels (e.g. 1 m), or 0 for none. */
+  gridPx?: number;
   onClick?(u: number, v: number, scale: number): void;
   onDoubleClick?(u: number, v: number): void;
   onHover?(p: [number, number] | null): void;
@@ -54,8 +58,20 @@ const MAX_SCALE = 64;
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
 export function MapCanvas(props: Props) {
-  const { width, height, imageUrl, fitKey, cursor, onClick, onDoubleClick, onHover, onBackgroundDown, children } =
-    props;
+  const {
+    width,
+    height,
+    imageUrl,
+    fitKey,
+    cursor,
+    showImage = true,
+    gridPx = 0,
+    onClick,
+    onDoubleClick,
+    onHover,
+    onBackgroundDown,
+    children,
+  } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -213,7 +229,7 @@ export function MapCanvas(props: Props) {
       >
         <g transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
           <rect x={0} y={0} width={width} height={height} className="map-backdrop" />
-          {imageUrl && !imageFailed && (
+          {imageUrl && !imageFailed && showImage && (
             <image
               href={imageUrl}
               x={0}
@@ -221,24 +237,40 @@ export function MapCanvas(props: Props) {
               width={width}
               height={height}
               preserveAspectRatio="none"
+              filter="url(#ag-map-navy)"
               style={{ imageRendering: 'pixelated' }}
               onError={() => setImageFailed(true)}
             />
+          )}
+          {gridPx > 0 && (
+            <>
+              <defs>
+                <pattern id="ag-canvas-grid" width={gridPx} height={gridPx} patternUnits="userSpaceOnUse">
+                  <path
+                    d={`M ${gridPx} 0 L 0 0 0 ${gridPx}`}
+                    fill="none"
+                    className="map-grid"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </pattern>
+              </defs>
+              <rect x={0} y={0} width={width} height={height} fill="url(#ag-canvas-grid)" pointerEvents="none" />
+            </>
           )}
           <rect x={0} y={0} width={width} height={height} className="map-frame" vectorEffect="non-scaling-stroke" />
           {children?.(api)}
         </g>
       </svg>
-      {imageFailed && <div className="canvas-note">地圖圖片載入失敗</div>}
+      {imageFailed && <div className="canvas-note">Couldn't load the map image</div>}
       <div className="canvas-tools">
-        <button type="button" title="放大" onClick={() => zoomAt(...center(), 1.25)}>
-          ＋
+        <button type="button" title="Zoom in" aria-label="Zoom in" onClick={() => zoomAt(...center(), 1.25)}>
+          +
         </button>
-        <button type="button" title="縮小" onClick={() => zoomAt(...center(), 0.8)}>
-          －
+        <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => zoomAt(...center(), 0.8)}>
+          −
         </button>
-        <button type="button" title="整張地圖置中" onClick={fit}>
-          置中
+        <button type="button" title="Fit the whole map" onClick={fit}>
+          Fit
         </button>
       </div>
     </div>

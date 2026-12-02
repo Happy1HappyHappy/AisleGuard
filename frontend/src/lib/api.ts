@@ -175,7 +175,7 @@ export type WsMessage =
 const API_BASE: string = ((import.meta.env.VITE_API_BASE as string | undefined) ?? '').replace(/\/$/, '');
 
 /** Where API calls go, for error messages. Empty base = same origin (Vite proxies to :8000). */
-export const API_TARGET_LABEL = API_BASE || 'http://localhost:8000（經由 Vite 轉發 /api 和 /ws）';
+export const API_TARGET_LABEL = API_BASE || 'http://localhost:8000 (Vite forwards /api and /ws)';
 
 /** Resolve a backend-relative URL (e.g. "/api/maps/1/image"). */
 export function apiUrl(path: string | null | undefined): string | null {
@@ -200,7 +200,7 @@ export class ApiError extends Error {
 }
 
 export function errorMessage(e: unknown): string {
-  if (e instanceof ApiError) return e.status ? `${e.message}（${e.status}）` : e.message;
+  if (e instanceof ApiError) return e.status ? `${e.message} (${e.status})` : e.message;
   if (e instanceof Error) return e.message;
   return String(e);
 }
@@ -233,7 +233,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     res = await fetch(API_BASE + path, init);
   } catch {
-    throw new ApiError(0, '連不到後端伺服器');
+    throw new ApiError(0, "Can't reach the backend server");
   }
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`;

@@ -6,34 +6,39 @@ export const FOV_RANGE_M = 3.0;
 export const DEFAULT_MARGIN_M = 0.12;
 /** Minimum time between live pose evaluations while dragging (ms). */
 export const EVALUATE_THROTTLE_MS = 200;
-/** How often the header re-checks /api/health (ms). */
+/** How often the app re-checks /api/health (ms). */
 export const HEALTH_POLL_MS = 10000;
 
 export const RUN_STATE_LABEL: Record<string, string> = {
-  pending: '等待機器人回應',
-  starting: '啟動中',
-  undocking: '離開充電座',
-  navigating: '前往觀察點',
-  observing: '觀察中',
-  returning: '返航中',
-  docking: '停靠充電座',
-  done: '完成',
-  failed: '失敗',
-  cancelled: '已取消',
+  pending: 'Waiting for the robot',
+  starting: 'Starting',
+  undocking: 'Leaving the dock',
+  navigating: 'Driving to checkpoint',
+  observing: 'Checking',
+  returning: 'Returning to dock',
+  docking: 'Docking',
+  done: 'Done',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
 };
 
 export const TERMINAL_STATES = new Set(['done', 'failed', 'cancelled']);
 
 export const RESULT_LABEL: Record<string, string> = {
-  clear: '淨空',
-  obstructed: '有阻擋',
-  unreachable: '到不了',
-  error: '錯誤',
-  captured: '已拍參考照',
+  clear: 'Clear',
+  obstructed: 'Blocked',
+  unreachable: "Couldn't reach",
+  error: 'Error',
+  captured: 'Photo taken',
 };
 
 export const DETECTED_BY_LABEL: Record<string, string> = {
   lidar: 'LiDAR',
-  depth: '深度相機',
-  both: 'LiDAR + 深度',
+  depth: 'Depth camera',
+  both: 'LiDAR + depth',
+};
+
+export const MODE_LABEL: Record<string, string> = {
+  patrol: 'Patrol',
+  setup: 'Setup run',
 };

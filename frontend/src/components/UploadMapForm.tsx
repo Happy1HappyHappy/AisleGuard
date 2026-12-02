@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import * as api from '../lib/api';
 
-export function UploadMapForm({ onUploaded }: { onUploaded(m: api.MapMeta): void }) {
+export function UploadMapForm({ onUploaded, onCancel }: { onUploaded(m: api.MapMeta): void; onCancel?(): void }) {
   const [name, setName] = useState('');
   const [yaml, setYaml] = useState<File | null>(null);
   const [image, setImage] = useState<File | null>(null);
@@ -13,7 +13,7 @@ export function UploadMapForm({ onUploaded }: { onUploaded(m: api.MapMeta): void
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!yaml || !image) {
-      setError('請選擇 .yaml 和地圖圖片（.pgm 或 .png）');
+      setError('Choose the map .yaml file and its image (.pgm or .png).');
       return;
     }
     const finalName = name.trim() || yaml.name.replace(/\.ya?ml$/i, '');
@@ -36,22 +36,31 @@ export function UploadMapForm({ onUploaded }: { onUploaded(m: api.MapMeta): void
   return (
     <form className="stack" onSubmit={submit} key={formKey}>
       <label className="field">
-        <span>名稱</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="例如：4 樓走廊" />
+        <span>Name</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="For example: Building B, ground floor" />
       </label>
-      <label className="field">
-        <span>地圖 yaml</span>
-        <input type="file" accept=".yaml,.yml" onChange={(e) => setYaml(e.target.files?.[0] ?? null)} />
-      </label>
-      <label className="field">
-        <span>地圖圖片</span>
-        <input type="file" accept=".pgm,.png" onChange={(e) => setImage(e.target.files?.[0] ?? null)} />
-      </label>
+      <div className="field-row">
+        <label className="field">
+          <span>Map file (.yaml)</span>
+          <input type="file" accept=".yaml,.yml" onChange={(e) => setYaml(e.target.files?.[0] ?? null)} />
+        </label>
+        <label className="field">
+          <span>Map image (.pgm or .png)</span>
+          <input type="file" accept=".pgm,.png" onChange={(e) => setImage(e.target.files?.[0] ?? null)} />
+        </label>
+      </div>
+      <p className="muted small">Use the map.yaml and map.pgm that SLAM Toolbox saved.</p>
       {error && <p className="error-text">{error}</p>}
-      <button type="submit" className="primary" disabled={busy}>
-        {busy ? '上傳中…' : '上傳地圖'}
-      </button>
-      <p className="muted small">用 SLAM Toolbox 存下來的 map.yaml 和 map.pgm。</p>
+      <div className="row">
+        <button type="submit" className="primary" disabled={busy}>
+          {busy ? 'Uploading…' : 'Upload map'}
+        </button>
+        {onCancel && (
+          <button type="button" onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+        )}
+      </div>
     </form>
   );
 }

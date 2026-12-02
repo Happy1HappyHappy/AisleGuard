@@ -57,11 +57,11 @@ cd frontend && npm install && npm run dev        # http://localhost:5173
 
 Then in the dashboard:
 
-1. Upload `tools/demo_map/demo.yaml` + `demo.pgm`.
-2. Set the dock pose (for the demo map: x = 0.45, y = 1.0, facing the left wall).
-3. Draw safe areas. Each one gets a viewing pose automatically; drag or rotate it to adjust.
-4. Run a **setup** patrol once to capture reference photos while the areas are clear.
-5. Run **patrol**. Obstructions show up under Alerts with the new photo next to the reference.
+1. In **Maps and checkpoints**, upload `tools/demo_map/demo.yaml` + `demo.pgm` with **New map**.
+2. **Set dock** (for the demo map: x = 0.45, y = 1.0, facing the left wall).
+3. **Draw clear zone** for each safe area. Each one gets a viewing pose automatically; drag or rotate it to adjust.
+4. In **Patrols**, start a **Setup run** once to capture reference photos while the areas are clear.
+5. **Start patrol**. Obstructions show up under **Incidents** with the new photo next to the reference.
 
 `npm run build` writes `frontend/dist/`; when it exists the backend also serves the
 dashboard at http://localhost:8000.
@@ -117,7 +117,7 @@ and every detection threshold are in `ros2_ws/src/aisle_guard/config/patrol_para
 
 ## Evaluation
 
-After each trial, record the ground truth for each checkpoint result in the Patrol tab
+After each trial, record the ground truth for each checkpoint result on the Patrols page
 (obstructed or not, the measured object position, whether a person walked by). The
 dashboard's metrics panel and `tools/eval_metrics.py` compute the proposal's metrics:
 
