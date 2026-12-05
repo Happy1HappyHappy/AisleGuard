@@ -1,29 +1,40 @@
 #!/usr/bin/env bash
 # Start the robot side of Aisle Guard on the TurtleBot 4 (or the ROS machine driving it),
 # in this one terminal: localization with the saved map, Nav2, then patrol_node with
-# rosbridge. Each waits for the one before it. Ctrl-C stops everything.
+# rosbridge. Nav2 and patrol_node start once AMCL is active; Nav2 itself becomes active only
+# after patrol_node gives AMCL the dock pose at the start of a run. Ctrl-C stops everything.
 #
 #   scripts/robot.sh                          # map: maps/floor.yaml in this repo
 #   scripts/robot.sh --map ~/maps/floor.yaml
 #   scripts/robot.sh --build                  # colcon build the workspace first
 #   scripts/robot.sh --no-nav                 # Nav2 already running: only patrol_node + rosbridge
 #   scripts/robot.sh --params my_params.yaml  # other patrol_node parameters
+#   scripts/robot.sh --nav2-params my_nav2.yaml  # other Nav2 parameters
 #
-# Needs Ubuntu 22.04, ROS 2 Humble and the TurtleBot 4 packages (README, "Running on the
-# TurtleBot 4"). Start the robot docked: it localizes from the dock pose.
+# Nav2 uses ros2_ws/src/aisle_guard/config/nav2.yaml (TurtleBot 4's, with a smaller inflation).
+#
+# Needs ROS 2 Jazzy (tested) or Humble and the TurtleBot 4 packages (README, "Running on
+# the TurtleBot 4"). Start the robot docked: it localizes from the dock pose.
 
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 WS="$ROOT/ros2_ws"
-ROS_SETUP=${ROS_SETUP:-/opt/ros/humble/setup.bash}
+# The installed ROS 2: Jazzy first, then Humble (ROS_SETUP=... to pick another).
+if [ -z "${ROS_SETUP:-}" ]; then
+  for distro in jazzy humble; do
+    if [ -f "/opt/ros/$distro/setup.bash" ]; then ROS_SETUP=/opt/ros/$distro/setup.bash; break; fi
+  done
+fi
+ROS_SETUP=${ROS_SETUP:-/opt/ros/jazzy/setup.bash}
 MAP="$ROOT/maps/floor.yaml"
 BUILD=0
 NAV=1
 PARAMS=""
+NAV2_PARAMS="$WS/src/aisle_guard/config/nav2.yaml"
 WAIT_S=90
 
-usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -31,6 +42,7 @@ while [ $# -gt 0 ]; do
     --build) BUILD=1; shift ;;
     --no-nav) NAV=0; shift ;;
     --params) PARAMS=${2:?--params needs a .yaml}; shift 2 ;;
+    --nav2-params) NAV2_PARAMS=${2:?--nav2-params needs a .yaml}; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -40,12 +52,13 @@ if [ -t 1 ]; then BOLD=$'\033[1m'; RED=$'\033[31m'; RESET=$'\033[0m'; else BOLD=
 say() { printf '%s==>%s %s\n' "$BOLD" "$RESET" "$*"; }
 die() { printf '%serror:%s %s\n' "$RED" "$RESET" "$*" >&2; exit 1; }
 
-[ -f "$ROS_SETUP" ] || die "ROS 2 Humble not found at $ROS_SETUP (set ROS_SETUP=... if it lives elsewhere)"
+[ -f "$ROS_SETUP" ] || die "ROS 2 not found at $ROS_SETUP (set ROS_SETUP=... if it lives elsewhere)"
 if [ "$NAV" = 1 ]; then
   MAP=$(cd "$(dirname "$MAP")" 2>/dev/null && pwd)/$(basename "$MAP") || true
   [ -f "$MAP" ] || die "map not found: $MAP"
 fi
 [ -z "$PARAMS" ] || [ -f "$PARAMS" ] || die "parameter file not found: $PARAMS"
+[ "$NAV" = 0 ] || [ -f "$NAV2_PARAMS" ] || die "Nav2 parameter file not found: $NAV2_PARAMS"
 
 # ROS setup scripts read unset variables, so relax -u while sourcing them.
 set +u
@@ -105,26 +118,57 @@ trap cleanup EXIT
 trap 'cleanup; exit 130' INT
 trap 'cleanup; exit 143' TERM
 
-# wait_active NODE: until the lifecycle node reports "active" (Nav2 and AMCL are lifecycle nodes).
+lifecycle_state() {  # NODE -> unconfigured / inactive / active / "" (no answer)
+  # A lost service reply makes `ros2 lifecycle get` hang forever, so bound each query.
+  timeout 10 ros2 lifecycle get "$1" 2>/dev/null | awk 'NR == 1 { print $1 }'
+}
+
+# bring_up NODE...: configure and activate each node that is not active yet, in order.
+bring_up() {
+  local node state
+  for node in "$@"; do
+    state=$(lifecycle_state "$node")
+    [ "$state" = unconfigured ] && timeout 15 ros2 lifecycle set "$node" configure >/dev/null 2>&1 &&
+      state=$(lifecycle_state "$node")
+    [ "$state" = inactive ] && timeout 15 ros2 lifecycle set "$node" activate >/dev/null 2>&1
+  done
+  return 0
+}
+
+# wait_active NODE [MANAGED_NODES...]: until the lifecycle node reports "active". The
+# lifecycle manager sometimes loses a service reply on this network and then waits forever
+# with its nodes half started; after KICK_S, bring MANAGED_NODES up by hand instead.
+KICK_S=15
 wait_active() {
-  local node=$1 i
+  local node=$1 end=$((SECONDS + WAIT_S)) kick=$((SECONDS + KICK_S))
+  shift
   say "Waiting for $node to be active (up to ${WAIT_S} s)"
-  for i in $(seq 1 "$WAIT_S"); do
-    if ros2 lifecycle get "$node" 2>/dev/null | grep -q '^active'; then
+  while [ "$SECONDS" -lt "$end" ]; do
+    if [ "$(lifecycle_state "$node")" = active ]; then
       say "$node is active"
       return 0
     fi
+    if [ $# -gt 0 ] && [ "$SECONDS" -ge "$kick" ]; then
+      say "Lifecycle manager looks stuck: configuring and activating $* by hand"
+      bring_up "$@"
+      kick=$((SECONDS + KICK_S))
+      continue
+    fi
     sleep 1
   done
-  die "$node did not become active; see the lines above"
+  die "$node did not become active; its lifecycle bringup is stuck or failed (see the lines above); run scripts/robot.sh again"
 }
 
 if [ "$NAV" = 1 ]; then
   say "Localization with $MAP"
   run localize ros2 launch turtlebot4_navigation localization.launch.py map:="$MAP"
-  wait_active /amcl
-  run nav2 ros2 launch turtlebot4_navigation nav2.launch.py
-  wait_active /bt_navigator
+  wait_active /amcl /map_server /amcl
+  say "Nav2 with $NAV2_PARAMS"
+  run nav2 ros2 launch turtlebot4_navigation nav2.launch.py params_file:="$NAV2_PARAMS"
+  # Don't wait for Nav2 to be active: its costmaps need the map -> odom transform, which
+  # AMCL only publishes once it has a pose. patrol_node sets that pose from the dock at the
+  # start of a run and then waits for Nav2 itself (nav2_wait_timeout).
+  say "Nav2 becomes active once AMCL has a pose (patrol_node sets it from the dock)"
 fi
 
 PATROL=(ros2 launch aisle_guard aisle_guard.launch.py rosbridge:=true)

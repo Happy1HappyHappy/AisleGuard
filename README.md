@@ -25,7 +25,7 @@ against that file.
 |---|---|
 | `backend/` | FastAPI server: Maps object, coordinate transfer, viewing-pose search, patrol runs, events, metrics |
 | `frontend/` | React + Vite dashboard |
-| `ros2_ws/src/aisle_guard/` | ROS 2 Humble package: `patrol_node`, LiDAR check, visual check |
+| `ros2_ws/src/aisle_guard/` | ROS 2 package (Jazzy, also Humble): `patrol_node`, LiDAR check, visual check |
 | `tools/` | `mock_robot.py` (fake rosbridge + robot), `make_demo_map.py`, `make_demo_plan.py` (CAD plan of the demo building), `map_to_dxf.py` (trace a map's walls into a CAD plan), `add_map_obstacles.py` (draw glass walls into a map), `eval_metrics.py` |
 | `docs/interfaces.md` | interface contract |
 
@@ -131,7 +131,9 @@ dashboard at http://localhost:8000.
 
 ## Running on the TurtleBot 4
 
-The ROS side targets Ubuntu 22.04 + ROS 2 Humble with the TurtleBot 4 packages.
+The ROS side is tested on Ubuntu 24.04 + ROS 2 Jazzy with the TurtleBot 4 packages; it
+also runs on Ubuntu 22.04 + Humble. `scripts/robot.sh` uses whichever is installed
+(Jazzy first; `ROS_SETUP=/opt/ros/<distro>/setup.bash` to choose).
 
 ### 1. Build the map (once)
 
@@ -158,9 +160,14 @@ source install/setup.bash
 ### 3. Start everything
 
 On the robot / ROS machine, with the robot docked, start localization with the map,
-Nav2 and `patrol_node` + rosbridge in one terminal. Each waits until the one before it is
-active, and Ctrl-C stops them all (`--map` for another map, `--build` to `colcon build`
-first, `--no-nav` if Nav2 is already running):
+Nav2 and `patrol_node` + rosbridge in one terminal. Nav2 starts once AMCL is active; it
+only becomes active itself after AMCL has a pose, which `patrol_node` sets from the dock
+pose at the start of a run, so the script doesn't wait for it. Ctrl-C stops them all (`--map` for another map, `--build` to `colcon build`
+first, `--no-nav` if Nav2 is already running, `--nav2-params` for other Nav2 parameters).
+
+Nav2 runs with `ros2_ws/src/aisle_guard/config/nav2.yaml`, a copy of TurtleBot 4's
+`nav2.yaml` with `inflation_radius` lowered from 0.45 m to 0.25 m so it can plan between
+table and chair legs. The changes are listed at the top of that file.
 
 ```bash
 scripts/robot.sh
@@ -171,13 +178,14 @@ out the laptop address the robot uploads photos to (`--public-url` to set it you
 
 ```bash
 scripts/start.sh --robot <robot-ip>
+scripts/start.sh --robot localhost     # when scripts/robot.sh runs on this laptop
 ```
 
 By hand, the robot side is:
 
 ```bash
 ros2 launch turtlebot4_navigation localization.launch.py map:=$HOME/maps/floor.yaml
-ros2 launch turtlebot4_navigation nav2.launch.py
+ros2 launch turtlebot4_navigation nav2.launch.py params_file:=ros2_ws/src/aisle_guard/config/nav2.yaml
 ros2 launch aisle_guard aisle_guard.launch.py rosbridge:=true
 ```
 
