@@ -96,17 +96,23 @@ run() {
   NAMES="$NAMES $name"
 }
 
-kill_tree() {
+descendants() {  # PID -> the PID and all processes below it
   local child
-  for child in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$child"; done
-  kill -INT "$1" 2>/dev/null || true
+  echo "$1"
+  for child in $(pgrep -P "$1" 2>/dev/null); do descendants "$child"; done
+}
+
+kill_tree() {
+  local pid
+  for pid in $(descendants "$1"); do kill -INT "$pid" 2>/dev/null || true; done
 }
 
 cleanup() {
   trap - INT TERM EXIT
   printf '\n%sStopping (ros2 launch shuts its nodes down)...%s\n' "$BOLD" "$RESET"
   exec 2>/dev/null  # bash's own "Terminated" notices for the stopped jobs
-  local pid
+  local pid all=""
+  for pid in $PIDS; do all="$all $(descendants "$pid")"; done
   # A background subshell ignores SIGINT, so the watcher needs SIGTERM.
   [ -z "$WATCH_PID" ] || { local kids; kids=$(pgrep -P "$WATCH_PID" || true); kill -TERM "$WATCH_PID" $kids 2>/dev/null; } || true
   for pid in $PIDS; do kill_tree "$pid"; done
@@ -114,7 +120,8 @@ cleanup() {
     pgrep -f "ros2 launch (turtlebot4_navigation|aisle_guard)" >/dev/null 2>&1 || break
     sleep 1
   done
-  for pid in $PIDS; do pkill -KILL -P "$pid" 2>/dev/null || true; done
+  # A node blocked in a lost service call ignores SIGINT; nothing may outlive the script.
+  for pid in $all; do kill -KILL "$pid" 2>/dev/null || true; done
   wait >/dev/null 2>&1 || true
   echo "All stopped."
 }
@@ -124,7 +131,7 @@ trap 'cleanup; exit 143' TERM
 
 lifecycle_state() {  # NODE -> unconfigured / inactive / active / "" (no answer)
   # A lost service reply makes `ros2 lifecycle get` hang forever, so bound each query.
-  timeout 10 ros2 lifecycle get "$1" 2>/dev/null | awk 'NR == 1 { print $1 }'
+  cli timeout 10 ros2 lifecycle get "$1" 2>/dev/null | awk 'NR == 1 { print $1 }'
 }
 
 # bring_up NODE...: configure and activate each node that is not active yet, in order.
@@ -132,9 +139,9 @@ bring_up() {
   local node state
   for node in "$@"; do
     state=$(lifecycle_state "$node")
-    [ "$state" = unconfigured ] && timeout 15 ros2 lifecycle set "$node" configure >/dev/null 2>&1 &&
+    [ "$state" = unconfigured ] && cli timeout 15 ros2 lifecycle set "$node" configure >/dev/null 2>&1 &&
       state=$(lifecycle_state "$node")
-    [ "$state" = inactive ] && timeout 15 ros2 lifecycle set "$node" activate >/dev/null 2>&1
+    [ "$state" = inactive ] && cli timeout 15 ros2 lifecycle set "$node" activate >/dev/null 2>&1
   done
   return 0
 }
@@ -163,10 +170,53 @@ wait_active() {
   die "$node did not become active; its lifecycle bringup is stuck or failed (see the lines above); run scripts/robot.sh again"
 }
 
+# Nodes are plain discovery clients. /etc/turtlebot4_discovery/setup.bash makes every
+# process started from a terminal a SUPER client, which receives the discovery data of
+# every endpoint on the network: with ~25 node processes here that was ~7 MB/s of
+# discovery traffic over Wi-Fi (measured on the DDS metatraffic ports 7410-7448), and the
+# robot's /scan and /tf no longer got through. Only the ros2 CLI calls below need the
+# whole graph, so only they run as super clients.
+export ROS_SUPER_CLIENT=False
+cli() { ROS_SUPER_CLIENT=True "$@"; }
+
+# A discovery server on this machine as well. With the TurtleBot's discovery server only
+# (ROS_DISCOVERY_SERVER pointing at the robot), even two nodes on this laptop find each
+# other through the robot over Wi-Fi. Endpoint matching then lags, and a service server
+# drops its reply when the client's reader isn't matched yet ("failed to send response
+# ... (timeout)"): lifecycle bringups hung, Nav2 aborted, AMCL looked inactive. With a
+# local server in an empty slot of the list, local nodes match each other right away and
+# still see the robot through its server. LOCAL_DISCOVERY=0 to turn it off.
+LOCAL_DS_PORT=${LOCAL_DS_PORT:-11888}
+if [ "${LOCAL_DISCOVERY:-1}" = 1 ] && [ -n "${ROS_DISCOVERY_SERVER:-}" ] && command -v fastdds >/dev/null; then
+  IFS=';' read -r -a _servers <<< "$ROS_DISCOVERY_SERVER"
+  _slot=-1
+  for i in "${!_servers[@]}"; do
+    if [ -z "${_servers[$i]}" ]; then _slot=$i; break; fi
+  done
+  if [ "$_slot" -ge 0 ]; then
+    _servers[$_slot]="127.0.0.1:$LOCAL_DS_PORT"
+    say "Local discovery server on 127.0.0.1:$LOCAL_DS_PORT (slot $_slot), robot's kept"
+    run discovery fastdds discovery -i "$_slot" -l 127.0.0.1 -p "$LOCAL_DS_PORT"
+    ROS_DISCOVERY_SERVER=$(IFS=';'; echo "${_servers[*]}")
+    export ROS_DISCOVERY_SERVER
+    sleep 1
+  fi
+fi
+
 # Nav2's nodes in the order its lifecycle manager brings them up (turtlebot4 nav2.launch.py
 # on Jazzy; nodes that don't exist, like route_server on Humble, are skipped).
 NAV2_NODES=(/controller_server /smoother_server /planner_server /route_server /behavior_server
             /velocity_smoother /collision_monitor /bt_navigator /waypoint_follower /docking_server)
+# Prefer the list of the installed nav2_bringup (it differs between distros).
+_nav2_list=$(python3 - 2>/dev/null <<'PY' || true
+import ast, os, re
+p = os.path.join(os.environ.get('AMENT_PREFIX_PATH', '/opt/ros').split(':')[-1],
+                 'share/nav2_bringup/launch/navigation_launch.py')
+m = re.search(r"lifecycle_nodes\s*=\s*(\[[^\]]*\])", open(p).read())
+print(' '.join('/' + n for n in ast.literal_eval(m.group(1))))
+PY
+)
+[ -z "$_nav2_list" ] || read -r -a NAV2_NODES <<< "$_nav2_list"
 
 # watch_nav2: Nav2's lifecycle manager sometimes never finishes its bringup: a lost service
 # reply leaves it waiting forever ("failed to send response ... (timeout)"), or it gives up
@@ -177,7 +227,7 @@ NAV2_KICK_S=20
 watch_nav2() {
   # One waiting process (latched QoS, so a pose published before it matched still counts):
   # every new ros2 CLI process is another participant for the discovery server.
-  until ros2 topic echo /amcl_pose --once --qos-durability transient_local \
+  until cli ros2 topic echo /amcl_pose --once --qos-durability transient_local \
       --qos-reliability reliable >/dev/null 2>&1; do sleep 5; done
   local since=$SECONDS
   while sleep 10; do
@@ -198,7 +248,17 @@ if [ "$NAV" = 1 ]; then
   run localize ros2 launch turtlebot4_navigation localization.launch.py map:="$MAP"
   wait_active /amcl /map_server /amcl
   say "Nav2 with $NAV2_PARAMS"
-  run nav2 ros2 launch turtlebot4_navigation nav2.launch.py params_file:="$NAV2_PARAMS"
+  # Nav2's own lifecycle manager drops a node whose bond heartbeat is 4 s late, and then
+  # aborts the whole bringup for good ("unable to be reached after 4.00s by bond"). Here
+  # every message between the laptop's nodes goes through the robot's discovery server
+  # over Wi-Fi, so that happened on most starts. Its bond_timeout can't be set through
+  # nav2.launch.py, so start Nav2 with autostart off and bring it up with our own lifecycle
+  # manager with bonds disabled. watch_nav2 stays as the fallback.
+  run nav2 ros2 launch turtlebot4_navigation nav2.launch.py params_file:="$NAV2_PARAMS" autostart:=false
+  NAV2_NAMES=$(IFS=,; echo "${NAV2_NODES[*]#/}")
+  run nav2_lc ros2 run nav2_lifecycle_manager lifecycle_manager --ros-args \
+    -r __node:=lifecycle_manager_aisle_guard -p autostart:=true -p bond_timeout:=0.0 \
+    -p "node_names:=[${NAV2_NAMES}]"
   watch_nav2 &
   WATCH_PID=$!
   disown "$WATCH_PID"
