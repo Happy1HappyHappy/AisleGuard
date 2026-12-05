@@ -6,6 +6,7 @@ import io
 import json
 import math
 import time
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -244,6 +245,27 @@ def test_pending_run_times_out(tmp_path):
         assert state["state"] == "failed" and "patrol_node" in state["message"]
 
 
+def test_pending_run_resends_start_until_answered(tmp_path):
+    bridge = FakeBridge()
+    settings = Settings(data_dir=tmp_path, rosbridge_enabled=False, pending_timeout_s=5.0,
+                        command_resend_s=0.05, frontend_dist=tmp_path / "no-dist")
+    with TestClient(create_app(settings, bridge=bridge)) as client:
+        meta = upload_map(client)
+        client.post(f"/api/maps/{meta['id']}/areas", json={"name": "Exit A", "polygon": EXIT_AREA})
+        client.put(f"/api/maps/{meta['id']}/dock_pose", json=DOCK)
+        run = client.post("/api/runs", json={"map_id": meta["id"]}).json()
+        deadline = time.time() + 3
+        while len(bridge.sent) < 3 and time.time() < deadline:
+            time.sleep(0.02)
+        starts = [c for c in bridge.sent if c.get("cmd") == "start"]
+        assert len(starts) >= 3 and {c["run_id"] for c in starts} == {run["id"]}
+        send_status(client, client.app, run_id=run["id"], state="starting")
+        time.sleep(0.2)
+        count = len(bridge.sent)
+        time.sleep(0.2)
+        assert len(bridge.sent) == count  # stops once the robot has answered
+
+
 def test_validation_errors(setup):
     client, bridge, app = setup
     meta = upload_map(client)
@@ -263,3 +285,34 @@ def test_validation_errors(setup):
     # Unknown run ids in status messages are ignored, not crashes.
     send_status(client, app, run_id=12345, state="navigating")
     send_status(client, app, nonsense=True)
+
+
+def test_observation_photo_per_checkpoint(setup):
+    client, bridge, app = setup
+    meta = upload_map(client)
+    area = client.post(f"/api/maps/{meta['id']}/areas", json={"name": "Exit A", "polygon": EXIT_AREA}).json()
+    cp_id = area["checkpoint"]["id"]
+    client.put(f"/api/maps/{meta['id']}/dock_pose", json=DOCK)
+    run = client.post("/api/runs", json={"map_id": meta["id"]}).json()
+    url = f"/api/runs/{run['id']}/checkpoints/{cp_id}/photo"
+    assert client.get(url).status_code == 404
+
+    # The photo can arrive before the result ...
+    r = client.post(url, files={"photo": ("o.jpg", jpeg_bytes(), "image/jpeg")})
+    assert r.status_code == 201 and r.json()["photo_url"] == url
+    send_status(client, app, run_id=run["id"], state="observing", checkpoint_id=cp_id,
+                result="clear", detail={"lidar_points": 0, "scan": [[1.0, 2.0]], "scan_inside": []})
+    result = client.get(f"/api/runs/{run['id']}").json()["results"][0]
+    assert result["result"] == "clear" and result["photo_url"] == url
+    assert result["detail"]["scan"] == [[1.0, 2.0]]
+    got = client.get(url)
+    assert got.status_code == 200 and got.headers["content-type"] == "image/jpeg"
+
+    # ... and a second upload replaces the first file.
+    first = app.state.services.store.observation_photo_path(run["id"], cp_id)
+    client.post(url, files={"photo": ("o.jpg", jpeg_bytes((10, 10, 200)), "image/jpeg")})
+    assert not Path(first).exists()
+    assert client.post(f"/api/runs/999/checkpoints/{cp_id}/photo",
+                       files={"photo": ("o.jpg", jpeg_bytes(), "image/jpeg")}).status_code == 404
+    # Evaluation queries (no photo join) still work.
+    assert client.get(f"/api/metrics?map_id={meta['id']}").status_code == 200

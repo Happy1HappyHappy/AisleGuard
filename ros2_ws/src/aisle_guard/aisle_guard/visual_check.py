@@ -412,6 +412,21 @@ def draw_overlay(rgb: np.ndarray, polygon: Sequence[Sequence[float]], T_cam_map:
     return np.asarray(img, dtype=np.uint8).copy()
 
 
+def decode_compressed(data) -> np.ndarray:
+    """sensor_msgs/CompressedImage data (JPEG or PNG) -> RGB uint8 (H, W, 3)."""
+    buf = np.frombuffer(bytes(data), dtype=np.uint8)
+    if cv2 is not None:
+        bgr = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+        if bgr is not None:
+            return np.ascontiguousarray(bgr[:, :, ::-1])
+    from PIL import Image as PILImage
+    try:
+        img = PILImage.open(io.BytesIO(buf.tobytes())).convert('RGB')
+    except Exception as exc:
+        raise ValueError(f'cannot decode compressed image: {exc}') from exc
+    return np.asarray(img, dtype=np.uint8).copy()
+
+
 def encode_jpeg(rgb: np.ndarray, quality: int = 85) -> bytes:
     """RGB uint8 (H, W, 3) -> JPEG bytes."""
     arr = np.ascontiguousarray(np.asarray(rgb, dtype=np.uint8))

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from pathlib import Path
 from typing import Any, Protocol
 
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from .config import Settings
 from .db import now_iso
@@ -137,11 +139,26 @@ class PatrolService:
         return run
 
     async def _watch_pending(self, run_id: int) -> None:
-        await asyncio.sleep(self.settings.pending_timeout_s)
-        try:
-            run = self.store.get_run(run_id)
-        except NotFound:
-            return
+        """Resend the start command until the robot answers; fail the run after the timeout.
+
+        patrol_node ignores a start command for a run it has already seen, so repeats are safe.
+        """
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.settings.pending_timeout_s
+        resend = max(0.1, self.settings.command_resend_s)
+        while True:
+            await asyncio.sleep(max(0.0, min(resend, deadline - loop.time())))
+            try:
+                run = self.store.get_run(run_id)
+            except NotFound:
+                return
+            if run.state != "pending" or loop.time() >= deadline:
+                break
+            if self.bridge.connected:
+                try:
+                    await self.bridge.publish_command(self.build_start_command(run))
+                except BridgeUnavailable:
+                    pass
         if run.state == "pending":
             run = self.store.update_run(
                 run_id,
@@ -239,6 +256,20 @@ class PatrolService:
         )
         await self.hub.broadcast("alert", event)
         return event
+
+    async def save_observation_photo(self, run_id: int, checkpoint_id: int, photo: bytes) -> str:
+        self.store.get_run(run_id)  # 404 for an unknown run
+        path = await run_in_threadpool(
+            save_photo, self.settings.photos_dir, f"observation_run{run_id}_cp{checkpoint_id}", photo
+        )
+        old = self.store.set_observation_photo(run_id, checkpoint_id, str(path))
+        if old and old != str(path):
+            Path(old).unlink(missing_ok=True)
+        # Results already shown (the photo may arrive after the result) pick up the URL.
+        run = self.store.get_run(run_id)
+        if any(r.checkpoint_id == checkpoint_id for r in run.results):
+            await self.hub.broadcast("run", run)
+        return f"/api/runs/{run_id}/checkpoints/{checkpoint_id}/photo"
 
     async def bridge_changed(self, connected: bool) -> None:
         await self.hub.broadcast("bridge", {"connected": connected})

@@ -42,6 +42,8 @@ class CheckpointResult(BaseModel):
     detail: dict[str, Any]
     created_at: str
     ground_truth: GroundTruth | None
+    # Camera photo taken at this checkpoint during the run, if the robot uploaded one.
+    photo_url: str | None = None
 
 
 class Run(BaseModel):
@@ -204,7 +206,15 @@ class PatrolStore:
             detail=json.loads(row["detail"] or "{}"),
             created_at=row["created_at"],
             ground_truth=GroundTruth(**json.loads(gt)) if gt else None,
+            photo_url=(
+                f"/api/runs/{row['run_id']}/checkpoints/{row['checkpoint_id']}/photo"
+                if "photo" in row.keys() and row["photo"] else None
+            ),
         )
+
+    _RESULT_SELECT = """SELECT r.*, p.path AS photo FROM results r
+        LEFT JOIN observation_photos p
+          ON p.run_id = r.run_id AND p.checkpoint_id = r.checkpoint_id"""
 
     def add_result(
         self,
@@ -223,14 +233,35 @@ class PatrolStore:
         return self.get_result(int(cur.lastrowid))
 
     def get_result(self, result_id: int) -> CheckpointResult:
-        row = self.db.query_one("SELECT * FROM results WHERE id = ?", (result_id,))
+        row = self.db.query_one(f"{self._RESULT_SELECT} WHERE r.id = ?", (result_id,))
         if row is None:
             raise NotFound(f"result {result_id} not found")
         return self._result_from_row(row)
 
     def list_results(self, run_id: int) -> list[CheckpointResult]:
-        rows = self.db.query("SELECT * FROM results WHERE run_id = ? ORDER BY id", (run_id,))
+        rows = self.db.query(f"{self._RESULT_SELECT} WHERE r.run_id = ? ORDER BY r.id", (run_id,))
         return [self._result_from_row(r) for r in rows]
+
+    def set_observation_photo(self, run_id: int, checkpoint_id: int, path: str) -> str | None:
+        """Store the photo path for (run, checkpoint); returns the path it replaced, if any."""
+        with self.db.transaction() as conn:
+            old = conn.execute(
+                "SELECT path FROM observation_photos WHERE run_id = ? AND checkpoint_id = ?",
+                (run_id, checkpoint_id),
+            ).fetchone()
+            conn.execute(
+                """INSERT OR REPLACE INTO observation_photos (run_id, checkpoint_id, path, created_at)
+                   VALUES (?, ?, ?, ?)""",
+                (run_id, checkpoint_id, path, now_iso()),
+            )
+        return old["path"] if old else None
+
+    def observation_photo_path(self, run_id: int, checkpoint_id: int) -> str | None:
+        row = self.db.query_one(
+            "SELECT path FROM observation_photos WHERE run_id = ? AND checkpoint_id = ?",
+            (run_id, checkpoint_id),
+        )
+        return row["path"] if row else None
 
     def set_ground_truth(self, result_id: int, truth: GroundTruth) -> CheckpointResult:
         self.get_result(result_id)

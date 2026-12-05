@@ -65,5 +65,8 @@ python3 -m pytest src/aisle_guard/test -q
    pre-dock pose (`predock_distance` = 0.6 m in front) is free space.
 7. Start the robot docked (it then sets the initial pose from `dock_pose`), or set the
    initial pose in RViz first; otherwise the run fails with "robot is not localized".
-8. Tune with the evaluation runs: `default_margin`, `lidar_min_points`, `window_s`,
+8. Read the `health [...]` lines in the patrol_node log (before driving, before / after
+   each photo, while driving): warnings end in `PROBLEMS: ...` and name the topic, TF or
+   link that is late. Thresholds are the `health_*` parameters.
+9. Tune with the evaluation runs: `default_margin`, `lidar_min_points`, `window_s`,
    `occupied_ratio`, `h_min`, `depth_min_voxels`.

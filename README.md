@@ -78,6 +78,9 @@ Then in the dashboard:
 3. **Draw clear zone** for each safe area. Each one gets a viewing pose automatically; drag or rotate it to adjust.
 4. In **Patrols**, start a **Setup run** once to capture reference photos while the areas are clear.
 5. **Start patrol**. Obstructions show up under **Incidents** with the new photo next to the reference.
+   In **Patrols**, each checkpoint result has **What the robot saw**: the camera photo
+   taken there (clear checkpoints too) and a top view of the LiDAR scan, with the points
+   that landed inside the zone in orange.
 
 ### Floor plan layer
 
@@ -167,7 +170,10 @@ first, `--no-nav` if Nav2 is already running, `--nav2-params` for other Nav2 par
 
 Nav2 runs with `ros2_ws/src/aisle_guard/config/nav2.yaml`, a copy of TurtleBot 4's
 `nav2.yaml` with `inflation_radius` lowered from 0.45 m to 0.25 m so it can plan between
-table and chair legs. The changes are listed at the top of that file.
+table and chair legs, and the global costmap waiting for AMCL's pose as long as it takes
+(it gave up after 60 s, and then Nav2 aborted its bringup). The changes are listed at the
+top of that file. If Nav2's lifecycle manager hangs on a lost service reply or aborts its
+bringup, `robot.sh` brings the Nav2 nodes up by hand 20 s after AMCL has a pose.
 
 ```bash
 scripts/robot.sh
@@ -180,6 +186,25 @@ out the laptop address the robot uploads photos to (`--public-url` to set it you
 scripts/start.sh --robot <robot-ip>
 scripts/start.sh --robot localhost     # when scripts/robot.sh runs on this laptop
 ```
+
+When ROS runs on the laptop, everything `patrol_node` subscribes to crosses Wi-Fi, and
+with the TurtleBot 4 discovery server even the laptop's own nodes find each other through
+the robot. Raw camera images streamed all the time (~7 MB/s) saturated the link: ping to
+the robot went from ~6 ms to ~200 ms with lost packets, and service replies got lost, so
+AMCL and Nav2 looked stuck. `patrol_node` therefore subscribes to the images only while it
+is at a checkpoint (`camera_on_demand` in `config/patrol_params.yaml`; set it to false
+when `patrol_node` runs on the robot). Wait about 30 s after `robot.sh` says the robot side
+is running before starting a run, so discovery has finished.
+
+`patrol_node` logs a `health [...]` line before driving to each checkpoint, before and
+after each photo, before returning to the dock, every 10 s while driving and when a goal
+fails: the rate and age of `/scan`, `/odom`, `/dock_status` and the camera topics, the age
+of the latest `odom->base_link` / `map->odom` TF, the Wi-Fi rx/tx rate and the laptop load.
+When something is off it is logged as a warning ending in `PROBLEMS: ...`, for example
+`odom: 0.0 Hz` (the Create 3 stopped publishing), `tf odom->base_link: latest is 1.40 s old`
+(the robot's TF arrives late) or `wlo1 receiving 6.8 MB/s` (the link is full). Find them with
+`grep "health \[" ~/.ros/log/python3_*.log`. The `health_*` parameters in
+`config/patrol_params.yaml` set the thresholds; `health_log: false` turns it off.
 
 By hand, the robot side is:
 
@@ -242,7 +267,8 @@ cd frontend && npx vitest run                                # pixel <-> map con
 | `AISLE_GUARD_PUBLIC_URL` | unset | backend URL sent to the robot in the start command |
 | `AISLE_GUARD_DATA_DIR` | `backend/data` | SQLite database, maps, photos |
 | `AISLE_GUARD_ROSBRIDGE_ENABLED` | `1` | set to `0` to run without any robot connection |
-| `AISLE_GUARD_PENDING_TIMEOUT` | `15` | seconds to wait for the robot to accept a run |
+| `AISLE_GUARD_PENDING_TIMEOUT` | `30` | seconds to wait for the robot to accept a run |
+| `AISLE_GUARD_COMMAND_RESEND` | `2` | resend the start command this often until the robot answers |
 
 ## Who owns what
 

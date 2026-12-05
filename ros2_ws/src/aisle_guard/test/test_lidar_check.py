@@ -164,3 +164,13 @@ def test_filter_edge_cases():
     assert filt.decision(9.0) == CLEAR  # no frames at all: clear only at max_observe
     assert filt.frame_count == 0
     assert filt.location() is None
+
+
+def test_points_for_report():
+    from aisle_guard.lidar_check import points_for_report
+    assert points_for_report(None, 10) == []
+    pts = np.column_stack((np.linspace(0, 1, 1000), np.full(1000, 2.0)))
+    pts[5] = [np.nan, 1.0]
+    out = points_for_report(pts, 50)
+    assert len(out) == 50 and out[0] == [0.0, 2.0] and out[-1] == [1.0, 2.0]
+    assert points_for_report(np.array([[1.23456, -0.0049]]), 10) == [[1.23, -0.0]]

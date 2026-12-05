@@ -195,3 +195,13 @@ def test_overlay_and_jpeg():
     assert out.any() and not rgb.any()
     jpg = encode_jpeg(out)
     assert jpg[:2] == b'\xff\xd8'
+
+
+def test_decode_compressed_roundtrip():
+    from aisle_guard.visual_check import decode_compressed, encode_jpeg
+    rgb = np.zeros((20, 30, 3), dtype=np.uint8)
+    rgb[:, :15] = (255, 0, 0)
+    out = decode_compressed(encode_jpeg(rgb, 95))
+    assert out.shape == (20, 30, 3)
+    assert out[10, 5, 0] > 200 and out[10, 5, 2] < 60      # left half stays red
+    assert out[10, 25].max() < 60                           # right half stays black

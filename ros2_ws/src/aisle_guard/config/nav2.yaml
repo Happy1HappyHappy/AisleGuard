@@ -2,6 +2,9 @@
 # used by scripts/robot.sh. Changes from the original:
 #   - inflation_radius 0.45 -> 0.25 in both costmaps: the lab is full of table and chair legs,
 #     and 0.45 m left the robot no room to plan between them.
+#   - global_costmap initial_transform_timeout 60 -> 86400 s: map -> base_link exists only
+#     after patrol_node sets AMCL's pose at the start of a run, which may be minutes after
+#     bringup; with 60 s the planner failed to activate and Nav2 aborted its bringup.
 
 bt_navigator:
   ros__parameters:
@@ -186,6 +189,9 @@ global_costmap:
       publish_frequency: 1.0
       global_frame: map
       robot_base_frame: base_link
+      # Wait for map -> base_link as long as it takes (default 60 s): AMCL publishes it only
+      # once patrol_node sets the dock pose at the start of a run.
+      initial_transform_timeout: 86400.0
       footprint: "[[ 0.189,  0.000],
                   [ 0.134, -0.134],
                   [ 0.000, -0.189],

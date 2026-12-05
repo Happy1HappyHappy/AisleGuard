@@ -37,7 +37,13 @@ class Settings:
     )
     # A run that gets no status from the robot within this many seconds is marked failed.
     pending_timeout_s: float = field(
-        default_factory=lambda: float(os.environ.get("AISLE_GUARD_PENDING_TIMEOUT", "15"))
+        default_factory=lambda: float(os.environ.get("AISLE_GUARD_PENDING_TIMEOUT", "30"))
+    )
+    # Resend the start command this often while the run is pending: a freshly started
+    # patrol_node or rosbridge can take a while to discover each other (through the
+    # TurtleBot's discovery server), and a command published before that is lost.
+    command_resend_s: float = field(
+        default_factory=lambda: float(os.environ.get("AISLE_GUARD_COMMAND_RESEND", "2"))
     )
     # Built dashboard to serve at "/" (optional).
     frontend_dist: Path = field(default_factory=lambda: PROJECT_DIR / "frontend" / "dist")

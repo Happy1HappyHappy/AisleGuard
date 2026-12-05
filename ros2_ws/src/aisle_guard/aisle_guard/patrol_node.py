@@ -18,14 +18,14 @@ import traceback
 from collections import Counter
 from dataclasses import dataclass, field
 from types import SimpleNamespace
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 import rclpy
 import tf2_ros
 from geometry_msgs.msg import PoseStamped
 from lifecycle_msgs.srv import GetState
-from nav_msgs.msg import OccupancyGrid
+from nav_msgs.msg import OccupancyGrid, Odometry
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.duration import Duration
@@ -34,7 +34,7 @@ from rclpy.node import Node
 from rclpy.qos import (DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy,
                        qos_profile_sensor_data)
 from rclpy.time import Time
-from sensor_msgs.msg import CameraInfo, Image, LaserScan
+from sensor_msgs.msg import CameraInfo, CompressedImage, Image, LaserScan
 from std_msgs.msg import String
 
 from aisle_guard.area_mask import AreaMask, StaticMap
@@ -47,9 +47,12 @@ from aisle_guard.geometry import (apply_transform_2d, invert_transform, quaterni
                                   transform_matrix, yaw_to_quaternion)
 from aisle_guard.nav2_wait import Nav2NotReady, WaitStep, wait_for_steps
 from aisle_guard.lidar_check import (CLEAR, OBSTRUCTED, SlidingWindowFilter, count_in_area,
-                                     scan_to_points)
-from aisle_guard.visual_check import (DepthProcessor, decode_color, decode_depth,
-                                      draw_overlay, encode_jpeg, intrinsics_from_k)
+                                     points_for_report, scan_to_points)
+from aisle_guard.visual_check import (DepthProcessor, decode_color, decode_compressed,
+                                      decode_depth, draw_overlay, encode_jpeg,
+                                      intrinsics_from_k)
+from aisle_guard.topic_health import (NetRate, TopicExpectation, TopicMonitor, cpu_count,
+                                      health_line, load_average)
 
 try:
     from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
@@ -80,6 +83,7 @@ PARAM_DEFAULTS: Dict[str, Any] = {
     'depth_info_topic': '/oakd/stereo/camera_info',
     'map_topic': '/map',
     'dock_status_topic': '/dock_status',
+    'odom_topic': '/odom',       # only for the health log (rate of the robot's odometry)
     # frames / TF
     'map_frame': 'map',
     'base_frame': 'base_link',
@@ -143,8 +147,25 @@ PARAM_DEFAULTS: Dict[str, Any] = {
     'ransac_min_inliers': 200,
     # photo
     'photo_wait_s': 1.0,
+    # camera: subscribe to the images only at checkpoints (they saturate Wi-Fi otherwise)
+    'report_scan_points': 360,   # LiDAR points per checkpoint result (for the dashboard)
+    'camera_on_demand': True,
+    'rgb_compressed': True,      # subscribe to <rgb_topic>/compressed (JPEG)
+    'camera_wait_s': 5.0,
     'photo_jpeg_quality': 85,
     'draw_overlay': True,
+    # health log: topic rates, TF age, Wi-Fi rx and load before driving, before / after
+    # the photo, and every health_drive_period_s while driving
+    'health_log': True,
+    'health_window_s': 5.0,
+    'health_drive_period_s': 10.0,
+    'health_iface': '',          # '' = first wireless interface
+    'health_scan_min_hz': 3.0,
+    'health_odom_min_hz': 5.0,
+    'health_camera_min_hz': 1.0,
+    'health_tf_max_age': 0.5,    # s; includes any robot / laptop clock offset
+    'health_net_warn_mbps': 3.0,
+    'health_load_warn': 0.0,     # 0 = number of CPUs
 }
 
 
@@ -188,6 +209,11 @@ class Observation:
     floor_fits: Counter = field(default_factory=Counter)
     last_depth_t: float = 0.0
     last_depth_location: Optional[tuple] = None
+    # What the dashboard shows for this checkpoint: the last LiDAR frame (map frame) and
+    # the in-area points of the frame with the most of them.
+    last_scan_xy: Optional[np.ndarray] = None
+    best_inside_xy: Optional[np.ndarray] = None
+    best_count: int = -1
 
 
 class PatrolNode(Node):
@@ -197,20 +223,28 @@ class PatrolNode(Node):
         p = self.p
         self._cb = ReentrantCallbackGroup()
 
+        self._health = TopicMonitor(p.health_window_s)
+        self._net = NetRate(p.health_iface) if p.health_log else None
+        self._last_drive_health = 0.0
         self._status_pub = self.create_publisher(String, p.status_topic, 10)
         self.create_subscription(String, p.command_topic, self._on_command, 10,
                                  callback_group=self._cb)
         self.create_subscription(LaserScan, p.scan_topic, self._on_scan,
                                  qos_profile_sensor_data, callback_group=self._cb)
-        self.create_subscription(Image, p.rgb_topic, self._on_rgb,
-                                 qos_profile_sensor_data, callback_group=self._cb)
+        # Camera images are large (raw depth is ~0.5 MB a frame). When ROS runs on a laptop
+        # they cross Wi-Fi, and streaming them all the time saturated the link, so
+        # discovery and service replies were lost (Nav2 and AMCL looked stuck). With
+        # camera_on_demand they are subscribed only while the robot is at a checkpoint.
+        self._camera_subs: List[Any] = []
+        self._rgb_rx_t = 0.0    # monotonic time of the last RGB / depth frame received
+        self._depth_rx_t = 0.0
         self.create_subscription(CameraInfo, p.rgb_info_topic, self._on_rgb_info,
                                  qos_profile_sensor_data, callback_group=self._cb)
         if p.depth_enabled:
-            self.create_subscription(Image, p.depth_topic, self._on_depth,
-                                     qos_profile_sensor_data, callback_group=self._cb)
             self.create_subscription(CameraInfo, p.depth_info_topic, self._on_depth_info,
                                      qos_profile_sensor_data, callback_group=self._cb)
+        if not p.camera_on_demand:
+            self._cameras_on()
         if p.use_static_map:
             map_qos = QoSProfile(depth=1, history=HistoryPolicy.KEEP_LAST,
                                  reliability=ReliabilityPolicy.RELIABLE,
@@ -231,6 +265,12 @@ class PatrolNode(Node):
                 self.create_subscription(DockStatus, p.dock_status_topic, self._on_dock_status,
                                          qos, callback_group=self._cb)
 
+        if p.health_log:
+            self.create_subscription(Odometry, p.odom_topic, self._on_odom,
+                                     qos_profile_sensor_data, callback_group=self._cb)
+            self._net.sample()
+            self.create_timer(1.0, self._net.sample, callback_group=self._cb)
+
         self._tf_buffer = tf2_ros.Buffer(cache_time=Duration(seconds=10.0))
         self._tf_listener = tf2_ros.TransformListener(self._tf_buffer, self, spin_thread=False)
 
@@ -248,6 +288,7 @@ class PatrolNode(Node):
 
         self._lock = threading.Lock()
         self._run: Optional[RunContext] = None
+        self._started_runs: set = set()
         self._thread: Optional[threading.Thread] = None
         self._observation: Optional[Observation] = None
         self._latest_rgb = None  # (Image msg, monotonic receive time)
@@ -335,9 +376,13 @@ class PatrolNode(Node):
                                      at_checkpoint=False)
             return
         with self._lock:
+            # The backend resends a start command until it hears from us: run each id once.
+            if ctx.run_id in self._started_runs:
+                return
             active = self._run
             if active is None:
                 self._run = ctx
+                self._started_runs.add(ctx.run_id)
         if active is not None:
             self._publish_status(ctx, 'failed', at_checkpoint=False,
                                  message=f'another run ({active.run_id}) is still active')
@@ -383,6 +428,7 @@ class PatrolNode(Node):
         return transform_matrix((t.x, t.y, t.z), (q.x, q.y, q.z, q.w))
 
     def _on_scan(self, msg: LaserScan) -> None:
+        self._health.tick('scan')
         self._latest_scan = msg
         obs = self._observation
         if obs is None:
@@ -400,8 +446,54 @@ class PatrolNode(Node):
                                       self.p.lidar_cluster_link)
         with obs.lock:
             obs.lidar.update(now, count, inside)
+            obs.last_scan_xy = pts_map
+            if count > obs.best_count:
+                obs.best_count = count
+                obs.best_inside_xy = inside
+
+    def _cameras_on(self) -> None:
+        """Subscribe to the camera images (no-op if already subscribed)."""
+        if self._camera_subs:
+            return
+        p = self.p
+        # Compressed: a raw 250x250 preview at 30 fps alone is ~6 MB/s.
+        rgb_type, rgb_topic = ((CompressedImage, f'{p.rgb_topic}/compressed')
+                               if p.rgb_compressed else (Image, p.rgb_topic))
+        self._camera_subs.append(self.create_subscription(
+            rgb_type, rgb_topic, self._on_rgb, qos_profile_sensor_data, callback_group=self._cb))
+        if p.depth_enabled:
+            self._camera_subs.append(self.create_subscription(
+                Image, p.depth_topic, self._on_depth, qos_profile_sensor_data,
+                callback_group=self._cb))
+
+    def _cameras_off(self) -> None:
+        """Drop the image subscriptions when they are on demand, to free the link."""
+        if not self.p.camera_on_demand:
+            return
+        subs, self._camera_subs = self._camera_subs, []
+        for sub in subs:
+            self.destroy_subscription(sub)
+        self._latest_rgb = None  # never use a frame from an earlier checkpoint
+
+    def _wait_for_camera(self, ctx: RunContext, since: float) -> None:
+        """After _cameras_on(): wait until frames received after `since` arrive (or time out)."""
+        p = self.p
+        end = since + p.camera_wait_s
+        while time.monotonic() < end:
+            self._check_cancel(ctx)
+            if self._rgb_rx_t >= since and (not p.depth_enabled or self._depth_rx_t >= since):
+                return
+            time.sleep(0.05)
+        missing = [name for name, t, on in (('RGB', self._rgb_rx_t, True),
+                                            ('depth', self._depth_rx_t, p.depth_enabled))
+                   if on and t < since]
+        self.get_logger().warning(
+            f'[run {ctx.run_id}] no {" or ".join(missing)} frame within {p.camera_wait_s} s '
+            'of subscribing; observing anyway')
 
     def _on_depth(self, msg: Image) -> None:
+        self._health.tick('depth')
+        self._depth_rx_t = time.monotonic()
         obs = self._observation
         info = self._depth_info
         if obs is None or obs.depth is None or info is None:
@@ -432,16 +524,92 @@ class PatrolNode(Node):
             obs.floor_fits[det.floor_fit] += 1
 
     def _on_rgb(self, msg: Image) -> None:
-        self._latest_rgb = (msg, time.monotonic())
+        self._health.tick('rgb')
+        self._rgb_rx_t = time.monotonic()
+        self._latest_rgb = (msg, self._rgb_rx_t)
 
     def _on_rgb_info(self, msg: CameraInfo) -> None:
+        self._health.tick('rgb_info')
         self._rgb_info = msg
 
     def _on_depth_info(self, msg: CameraInfo) -> None:
+        self._health.tick('depth_info')
         self._depth_info = msg
 
     def _on_dock_status(self, msg) -> None:
+        self._health.tick('dock_status')
         self._is_docked = bool(msg.is_docked)
+
+    def _on_odom(self, msg: Odometry) -> None:
+        self._health.tick('odom')
+
+    # ---------------------------------------------------------------- health log
+    def _tf_age(self, target: str, source: str) -> Optional[float]:
+        """Seconds between now and the latest target <- source transform (None: none)."""
+        try:
+            tf = self._tf_buffer.lookup_transform(target, source, Time())
+        except tf2_ros.TransformException:
+            return None
+        stamp = Time.from_msg(tf.header.stamp)
+        if stamp.nanoseconds == 0:  # static transform
+            return 0.0
+        return (self.get_clock().now() - stamp).nanoseconds / 1e9
+
+    def _other_subscribers(self, topic: str) -> List[str]:
+        """Nodes other than this one subscribed to `topic` (they keep its data flowing)."""
+        try:
+            infos = self.get_subscriptions_info_by_topic(topic)
+        except Exception:
+            return []
+        me = self.get_name()
+        return sorted({i.node_name for i in infos if i.node_name != me})
+
+    def _log_health(self, ctx: Optional[RunContext], phase: str) -> None:
+        """One log line on the robot's topics, TF, the Wi-Fi link and the laptop load."""
+        p = self.p
+        if not p.health_log:
+            return
+        try:
+            cameras = bool(self._camera_subs)
+            m = self._health
+            topics = [
+                (TopicExpectation('scan', p.health_scan_min_hz), m.stats('scan')),
+                (TopicExpectation('odom', p.health_odom_min_hz), m.stats('odom')),
+                # /dock_status is sent only when it changes: report, don't judge
+                (TopicExpectation('dock_status'), m.stats('dock_status')),
+                (TopicExpectation('rgb_info'), m.stats('rgb_info')),
+                (TopicExpectation('rgb', p.health_camera_min_hz if cameras else 0.0),
+                 m.stats('rgb')),
+            ]
+            if p.depth_enabled:
+                topics.append((TopicExpectation('depth',
+                                                p.health_camera_min_hz if cameras else 0.0),
+                               m.stats('depth')))
+            tf_ages = {f'odom->{p.base_frame}': self._tf_age('odom', p.base_frame),
+                       f'{p.map_frame}->odom': self._tf_age(p.map_frame, 'odom')}
+            if self._latest_scan is not None:
+                laser = self._latest_scan.header.frame_id
+                tf_ages[f'{p.base_frame}->{laser}'] = self._tf_age(p.base_frame, laser)
+            net = self._net.rate(p.health_window_s) if self._net is not None else None
+            extra = [f'cameras={"on" if cameras else "off"}']
+            rgb_topic = f'{p.rgb_topic}/compressed' if p.rgb_compressed else p.rgb_topic
+            image_topics = [rgb_topic] + ([p.depth_topic] if p.depth_enabled else [])
+            for topic in image_topics:
+                others = self._other_subscribers(topic)
+                if others:
+                    extra.append(f'other_subscribers[{topic}]={",".join(others)}')
+            load_warn = p.health_load_warn if p.health_load_warn > 0 else float(cpu_count())
+            line, problems = health_line(
+                phase, topics, tf_ages, p.health_tf_max_age, net,
+                self._net.iface if self._net is not None else '',
+                p.health_net_warn_mbps * 1e6, load_average(), load_warn, extra)
+            prefix = f'[run {ctx.run_id}] ' if ctx is not None else ''
+            if problems:
+                self.get_logger().warning(prefix + line)
+            else:
+                self.get_logger().info(prefix + line)
+        except Exception as exc:  # the health log must never break a run
+            self.get_logger().warning(f'health log failed: {exc}', throttle_duration_sec=30.0)
 
     def _on_map(self, msg: OccupancyGrid) -> None:
         o = msg.info.origin
@@ -710,28 +878,47 @@ class PatrolNode(Node):
             self.get_logger().warning(f'goal rejected: {pose}')
             return False
         t0 = time.monotonic()
+        self._last_drive_health = t0
         while not nav.isTaskComplete():  # spins the navigator ~0.1 s per call
             if allow_cancel and ctx.cancel.is_set():
                 nav.cancelTask()
                 raise RunCancelled()
-            if time.monotonic() - t0 > self.p.nav_timeout:
+            now = time.monotonic()
+            if now - t0 > self.p.nav_timeout:
                 self.get_logger().warning(f'navigation timed out after {self.p.nav_timeout} s')
+                self._log_health(ctx, 'nav-timeout')
                 nav.cancelTask()
                 return False
-        return nav.getResult() == TaskResult.SUCCEEDED
+            if (self.p.health_drive_period_s > 0
+                    and now - self._last_drive_health >= self.p.health_drive_period_s):
+                self._last_drive_health = now
+                self._log_health(ctx, f'driving {now - t0:.0f}s')
+        result = nav.getResult()
+        if result != TaskResult.SUCCEEDED:
+            self._log_health(ctx, f'nav-{getattr(result, "name", result)}'.lower())
+        return result == TaskResult.SUCCEEDED
 
     def _do_checkpoint(self, ctx: RunContext, cp: Dict[str, Any]) -> None:
+        self._log_health(ctx, f'before-drive cp={cp["id"]}')
         self._publish_status(ctx, 'navigating')
         if not self._navigate(ctx, cp['pose']):
             self._publish_status(ctx, 'navigating', result='unreachable',
                                  message='could not reach the viewing pose')
             return
         self._publish_status(ctx, 'observing')
-        self._sleep(ctx, self.p.settle_time)
-        if ctx.mode == 'setup':
-            self._capture_reference(ctx, cp)
-        else:
-            self._observe_and_report(ctx, cp)
+        camera_since = time.monotonic()
+        self._cameras_on()
+        try:
+            self._sleep(ctx, self.p.settle_time)
+            self._wait_for_camera(ctx, camera_since)
+            self._log_health(ctx, f'before-photo cp={cp["id"]}')
+            if ctx.mode == 'setup':
+                self._capture_reference(ctx, cp)
+            else:
+                self._observe_and_report(ctx, cp)
+        finally:
+            self._cameras_off()
+            self._log_health(ctx, f'after-photo cp={cp["id"]}')
 
     def _capture_reference(self, ctx: RunContext, cp: Dict[str, Any]) -> None:
         photo = self._capture_photo(cp['area']['polygon'], None)
@@ -739,6 +926,7 @@ class PatrolNode(Node):
             self._publish_status(ctx, 'observing', result='error',
                                  message='no camera image for the reference photo')
             return
+        self._upload_observation_photo(ctx, cp, photo)
         resp = self._backend.post_reference_photo(cp['id'], photo, ctx.run_id)
         if resp is None:
             self._publish_status(ctx, 'observing', result='error',
@@ -809,9 +997,16 @@ class PatrolNode(Node):
                     detail['depth_tf_failures'] = obs.depth_tf_failures
             else:
                 detail['floor_fit'] = 'disabled'
+            detail['scan'] = points_for_report(obs.last_scan_xy, p.report_scan_points)
+            detail['scan_inside'] = points_for_report(obs.best_inside_xy, p.report_scan_points)
+        robot = self._lookup(p.map_frame, p.base_frame, None)
+        if robot is not None:
+            rx, ry, ryaw = pose_from_matrix(robot)
+            detail['robot_pose'] = {'x': round(rx, 3), 'y': round(ry, 3), 'yaw': round(ryaw, 3)}
 
         if detail['lidar_frames'] == 0:
             detail['detected_by'] = None
+            self._upload_observation_photo(ctx, cp, self._capture_photo(area['polygon'], None))
             self._publish_status(ctx, 'observing', result='error', detail=detail,
                                  message='no LiDAR frames processed (check /scan and TF)')
             return
@@ -830,8 +1025,10 @@ class PatrolNode(Node):
                               if location is not None else None)
 
         message = ''
+        # A photo at every checkpoint, so the dashboard can show what the robot saw.
+        photo = self._capture_photo(area['polygon'], location)
+        self._upload_observation_photo(ctx, cp, photo)
         if obstructed:
-            photo = self._capture_photo(area['polygon'], location)
             meta = {
                 'run_id': ctx.run_id,
                 'checkpoint_id': cp['id'],
@@ -850,6 +1047,13 @@ class PatrolNode(Node):
         self._publish_status(ctx, 'observing', result='obstructed' if obstructed else 'clear',
                              detail=detail, message=message)
 
+    def _upload_observation_photo(self, ctx: RunContext, cp: Dict[str, Any],
+                                  photo: Optional[bytes]) -> None:
+        if photo is None:
+            return
+        if self._backend.post_observation_photo(ctx.run_id, cp['id'], photo) is None:
+            self.get_logger().warning(f'[run {ctx.run_id}] checkpoint photo upload failed')
+
     def _capture_photo(self, polygon, location) -> Optional[bytes]:
         """Grab a fresh RGB frame, draw the safe area on it, return JPEG bytes."""
         p = self.p
@@ -866,7 +1070,10 @@ class PatrolNode(Node):
             return None
         msg, _ = latest
         try:
-            rgb = decode_color(msg.data, msg.width, msg.height, msg.encoding, msg.step)
+            if isinstance(msg, CompressedImage):
+                rgb = decode_compressed(msg.data)
+            else:
+                rgb = decode_color(msg.data, msg.width, msg.height, msg.encoding, msg.step)
         except ValueError as exc:
             self.get_logger().warning(f'cannot decode RGB image: {exc}')
             return None
@@ -874,7 +1081,8 @@ class PatrolNode(Node):
         if p.draw_overlay and info is not None:
             T_map_cam = self._lookup(p.map_frame, msg.header.frame_id, msg.header.stamp)
             if T_map_cam is not None:
-                intr = intrinsics_from_k(info.k, info.width, msg.width, info.height, msg.height)
+                intr = intrinsics_from_k(info.k, info.width, rgb.shape[1], info.height,
+                                         rgb.shape[0])
                 try:
                     rgb = draw_overlay(rgb, polygon, invert_transform(T_map_cam), intr,
                                        location=location, floor_z=p.floor_z)
@@ -890,6 +1098,7 @@ class PatrolNode(Node):
         """Drive to the pre-dock pose (facing the dock) and dock. None if no dock pose."""
         if ctx.dock_pose is None:
             return None
+        self._log_health(ctx, 'before-return')
         self._publish_status(ctx, 'returning', at_checkpoint=False)
         predock = predock_pose(ctx.dock_pose, self.p.predock_distance)
         if not self._navigate(ctx, predock, allow_cancel=False):

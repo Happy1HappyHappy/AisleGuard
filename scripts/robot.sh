@@ -2,7 +2,8 @@
 # Start the robot side of Aisle Guard on the TurtleBot 4 (or the ROS machine driving it),
 # in this one terminal: localization with the saved map, Nav2, then patrol_node with
 # rosbridge. Nav2 and patrol_node start once AMCL is active; Nav2 itself becomes active only
-# after patrol_node gives AMCL the dock pose at the start of a run. Ctrl-C stops everything.
+# after patrol_node gives AMCL the dock pose at the start of a run. If Nav2's lifecycle
+# manager hangs or gives up, its nodes are brought up by hand. Ctrl-C stops everything.
 #
 #   scripts/robot.sh                          # map: maps/floor.yaml in this repo
 #   scripts/robot.sh --map ~/maps/floor.yaml
@@ -34,7 +35,7 @@ PARAMS=""
 NAV2_PARAMS="$WS/src/aisle_guard/config/nav2.yaml"
 WAIT_S=90
 
-usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -78,6 +79,7 @@ export PYTHONUNBUFFERED=1
 export RCUTILS_COLORIZED_OUTPUT=${RCUTILS_COLORIZED_OUTPUT:-1}
 PIDS=""
 NAMES=""
+WATCH_PID=""
 COLORS=(36 35 33 32)
 NEXT_COLOR=0
 
@@ -105,6 +107,8 @@ cleanup() {
   printf '\n%sStopping (ros2 launch shuts its nodes down)...%s\n' "$BOLD" "$RESET"
   exec 2>/dev/null  # bash's own "Terminated" notices for the stopped jobs
   local pid
+  # A background subshell ignores SIGINT, so the watcher needs SIGTERM.
+  [ -z "$WATCH_PID" ] || { local kids; kids=$(pgrep -P "$WATCH_PID" || true); kill -TERM "$WATCH_PID" $kids 2>/dev/null; } || true
   for pid in $PIDS; do kill_tree "$pid"; done
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     pgrep -f "ros2 launch (turtlebot4_navigation|aisle_guard)" >/dev/null 2>&1 || break
@@ -159,12 +163,45 @@ wait_active() {
   die "$node did not become active; its lifecycle bringup is stuck or failed (see the lines above); run scripts/robot.sh again"
 }
 
+# Nav2's nodes in the order its lifecycle manager brings them up (turtlebot4 nav2.launch.py
+# on Jazzy; nodes that don't exist, like route_server on Humble, are skipped).
+NAV2_NODES=(/controller_server /smoother_server /planner_server /route_server /behavior_server
+            /velocity_smoother /collision_monitor /bt_navigator /waypoint_follower /docking_server)
+
+# watch_nav2: Nav2's lifecycle manager sometimes never finishes its bringup: a lost service
+# reply leaves it waiting forever ("failed to send response ... (timeout)"), or it gives up
+# ("Aborting bringup") and never retries. Either way the run then waits for Nav2 in vain.
+# Once AMCL has a pose (the planner's costmap needs map -> base_link), give the manager
+# NAV2_KICK_S to finish, then bring the nodes that are not active yet up by hand.
+NAV2_KICK_S=20
+watch_nav2() {
+  # One waiting process (latched QoS, so a pose published before it matched still counts):
+  # every new ros2 CLI process is another participant for the discovery server.
+  until ros2 topic echo /amcl_pose --once --qos-durability transient_local \
+      --qos-reliability reliable >/dev/null 2>&1; do sleep 5; done
+  local since=$SECONDS
+  while sleep 10; do
+    if [ "$(lifecycle_state /bt_navigator)" = active ]; then
+      if [ "$since" != done ]; then say "Nav2 is active"; since=done; fi
+      continue
+    fi
+    [ "$since" = done ] && since=$SECONDS
+    [ $((SECONDS - since)) -ge "$NAV2_KICK_S" ] || continue
+    say "Nav2 is not active ${NAV2_KICK_S} s after AMCL got a pose: bringing its nodes up by hand"
+    bring_up "${NAV2_NODES[@]}"
+    since=$SECONDS
+  done
+}
+
 if [ "$NAV" = 1 ]; then
   say "Localization with $MAP"
   run localize ros2 launch turtlebot4_navigation localization.launch.py map:="$MAP"
   wait_active /amcl /map_server /amcl
   say "Nav2 with $NAV2_PARAMS"
   run nav2 ros2 launch turtlebot4_navigation nav2.launch.py params_file:="$NAV2_PARAMS"
+  watch_nav2 &
+  WATCH_PID=$!
+  disown "$WATCH_PID"
   # Don't wait for Nav2 to be active: its costmaps need the map -> odom transform, which
   # AMCL only publishes once it has a pose. patrol_node sets that pose from the dock at the
   # start of a run and then waits for Nav2 itself (nav2_wait_timeout).
