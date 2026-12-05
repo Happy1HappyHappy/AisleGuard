@@ -92,3 +92,35 @@ def test_health_line_lists_problems():
     line, problems = health_line('before-drive', topics[:1], {'odom->base_link': 0.05}, 0.5,
                                  (2e4, 1e4), 'wlo1', 3e6, 0.5, 8.0)
     assert problems == [] and 'PROBLEMS' not in line
+
+
+def test_reversing_into_the_backup_limit_is_reported():
+    from aisle_guard.topic_health import Samples, displacement, motion_parts, summarize_cmd
+    clock = Clock()
+    cmd, pose, hazards = Samples(5.0, clock), Samples(5.0, clock), Samples(5.0, clock)
+    for i in range(50):              # 5 s of "back up at 0.2 m/s" while standing still
+        cmd.add((-0.2, 0.1))
+        hazards.add('BACKUP_LIMIT')
+        if i % 10 == 0:
+            pose.add((0.36, -0.71))
+        clock.t += 0.1
+    pose.add((0.37, -0.71))
+    s = summarize_cmd(cmd.values())
+    assert s.mean_vx == pytest.approx(-0.2) and s.reverse_share == 1.0
+    moved = displacement(pose.values())
+    assert moved[0] == pytest.approx(0.01) and moved[1] >= 4.0
+    parts, problems = motion_parts(hazards.values(), s, moved)
+    assert parts[0] == 'hazards=BACKUP_LIMIT:50'
+    assert 'reverse=100%' in parts[1] and parts[2].startswith('moved=0.01m/')
+    assert problems[0].startswith('hazard BACKUP_LIMIT x50')
+    assert problems[1].startswith('commanded vx -0.20 m/s but moved 0.01 m')
+
+    clock.t += 10.0                  # old samples leave the window
+    assert summarize_cmd(cmd.values()) is None and displacement(pose.values()) is None
+
+
+def test_moving_robot_and_ir_proximity_are_not_problems():
+    from aisle_guard.topic_health import motion_parts, CmdSummary
+    parts, problems = motion_parts([(0.0, 'OBJECT_PROXIMITY')], CmdSummary(100, 0.25, 0.0, 0.3),
+                                   (1.2, 5.0))
+    assert problems == [] and parts[0] == 'hazards=OBJECT_PROXIMITY:1'

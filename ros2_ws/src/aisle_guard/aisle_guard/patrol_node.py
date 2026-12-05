@@ -23,7 +23,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import rclpy
 import tf2_ros
-from geometry_msgs.msg import PoseStamped
+from geometry_msgs.msg import PoseStamped, TwistStamped
 from lifecycle_msgs.srv import GetState
 from nav_msgs.msg import OccupancyGrid, Odometry
 from rcl_interfaces.msg import ParameterDescriptor
@@ -51,8 +51,9 @@ from aisle_guard.lidar_check import (CLEAR, OBSTRUCTED, SlidingWindowFilter, cou
 from aisle_guard.visual_check import (DepthProcessor, decode_color, decode_compressed,
                                       decode_depth, draw_overlay, encode_jpeg,
                                       intrinsics_from_k)
-from aisle_guard.topic_health import (NetRate, TopicExpectation, TopicMonitor, cpu_count,
-                                      health_line, load_average)
+from aisle_guard.topic_health import (HAZARD_NAMES, NetRate, Samples, TopicExpectation,
+                                      TopicMonitor, cpu_count, displacement, health_line,
+                                      load_average, motion_parts, summarize_cmd)
 
 try:
     from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
@@ -61,9 +62,10 @@ except ImportError:  # pragma: no cover - checked at runtime
     TaskResult = None
 
 try:
-    from irobot_create_msgs.msg import DockStatus
+    from irobot_create_msgs.msg import DockStatus, HazardDetectionVector
 except ImportError:  # pragma: no cover - only on a TurtleBot / Create 3
     DockStatus = None
+    HazardDetectionVector = None
 
 try:
     from turtlebot4_navigation.turtlebot4_navigator import TurtleBot4Navigator
@@ -84,6 +86,8 @@ PARAM_DEFAULTS: Dict[str, Any] = {
     'map_topic': '/map',
     'dock_status_topic': '/dock_status',
     'odom_topic': '/odom',       # only for the health log (rate of the robot's odometry)
+    'cmd_vel_topic': '/cmd_vel',  # health log: commanded velocity (TwistStamped on Jazzy)
+    'hazard_topic': '/hazard_detection',  # health log: Create 3 hazards (BACKUP_LIMIT, ...)
     # frames / TF
     'map_frame': 'map',
     'base_frame': 'base_link',
@@ -224,6 +228,9 @@ class PatrolNode(Node):
         self._cb = ReentrantCallbackGroup()
 
         self._health = TopicMonitor(p.health_window_s)
+        self._cmd_samples = Samples(p.health_window_s)      # (vx, wz) sent to the base
+        self._pose_samples = Samples(p.health_window_s)     # (x, y) in the map, 1 Hz
+        self._hazard_samples = Samples(p.health_window_s)   # hazard type names
         self._net = NetRate(p.health_iface) if p.health_log else None
         self._last_drive_health = 0.0
         self._status_pub = self.create_publisher(String, p.status_topic, 10)
@@ -268,8 +275,14 @@ class PatrolNode(Node):
         if p.health_log:
             self.create_subscription(Odometry, p.odom_topic, self._on_odom,
                                      qos_profile_sensor_data, callback_group=self._cb)
+            self.create_subscription(TwistStamped, p.cmd_vel_topic, self._on_cmd_vel, 10,
+                                     callback_group=self._cb)
+            if HazardDetectionVector is not None:
+                self.create_subscription(HazardDetectionVector, p.hazard_topic,
+                                         self._on_hazard, qos_profile_sensor_data,
+                                         callback_group=self._cb)
             self._net.sample()
-            self.create_timer(1.0, self._net.sample, callback_group=self._cb)
+            self.create_timer(1.0, self._health_sample, callback_group=self._cb)
 
         self._tf_buffer = tf2_ros.Buffer(cache_time=Duration(seconds=10.0))
         self._tf_listener = tf2_ros.TransformListener(self._tf_buffer, self, spin_thread=False)
@@ -543,6 +556,20 @@ class PatrolNode(Node):
     def _on_odom(self, msg: Odometry) -> None:
         self._health.tick('odom')
 
+    def _on_cmd_vel(self, msg: TwistStamped) -> None:
+        self._cmd_samples.add((msg.twist.linear.x, msg.twist.angular.z))
+
+    def _on_hazard(self, msg) -> None:
+        for d in msg.detections:
+            self._hazard_samples.add(HAZARD_NAMES.get(d.type, f'type{d.type}'))
+
+    def _health_sample(self) -> None:
+        """1 Hz: network counters and the robot's map pose (to see if it really moves)."""
+        self._net.sample()
+        T = self._lookup(self.p.map_frame, self.p.base_frame, None)
+        if T is not None:
+            self._pose_samples.add((float(T[0, 3]), float(T[1, 3])))
+
     # ---------------------------------------------------------------- health log
     def _tf_age(self, target: str, source: str) -> Optional[float]:
         """Seconds between now and the latest target <- source transform (None: none)."""
@@ -598,11 +625,20 @@ class PatrolNode(Node):
                 others = self._other_subscribers(topic)
                 if others:
                     extra.append(f'other_subscribers[{topic}]={",".join(others)}')
+            robot = self._lookup(p.map_frame, p.base_frame, None)
+            if robot is not None:
+                rx, ry, ryaw = pose_from_matrix(robot)
+                extra.append(f'pose=({rx:.2f},{ry:.2f},{np.degrees(ryaw):.0f}deg)')
+            motion, motion_problems = motion_parts(
+                self._hazard_samples.values(), summarize_cmd(self._cmd_samples.values()),
+                displacement(self._pose_samples.values()))
+            extra.extend(motion)
             load_warn = p.health_load_warn if p.health_load_warn > 0 else float(cpu_count())
             line, problems = health_line(
                 phase, topics, tf_ages, p.health_tf_max_age, net,
                 self._net.iface if self._net is not None else '',
-                p.health_net_warn_mbps * 1e6, load_average(), load_warn, extra)
+                p.health_net_warn_mbps * 1e6, load_average(), load_warn, extra,
+                motion_problems)
             prefix = f'[run {ctx.run_id}] ' if ctx is not None else ''
             if problems:
                 self.get_logger().warning(prefix + line)
@@ -632,6 +668,7 @@ class PatrolNode(Node):
         docked: Optional[bool] = None
         try:
             self._publish_status(ctx, 'starting', at_checkpoint=False)
+            self._log_health(ctx, 'start')
             self._prepare(ctx)
             for i, cp in enumerate(ctx.checkpoints):
                 self._check_cancel(ctx)
@@ -650,6 +687,7 @@ class PatrolNode(Node):
             docked = True
             self.get_logger().error(f'[run {ctx.run_id}] dock check failed: {exc.result.message}')
         except Nav2NotReady as exc:
+            self._log_health(ctx, 'nav2-not-ready')
             final_state = 'failed'
             message = str(exc) if ctx.away_from_dock else f'did not leave the dock: {exc}'
             docked = None if ctx.away_from_dock else self._get_docked()

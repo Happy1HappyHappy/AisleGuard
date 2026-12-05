@@ -22,6 +22,8 @@
     map_topic: /map
     dock_status_topic: /dock_status
     odom_topic: /odom            # only for the health log (odometry rate)
+    cmd_vel_topic: /cmd_vel      # health log: commanded velocity (TwistStamped on Jazzy)
+    hazard_topic: /hazard_detection  # health log: Create 3 hazards (BACKUP_LIMIT, BUMP, ...)
 
     # ---------------------------------------------------------------- frames / TF
     map_frame: map
@@ -116,7 +118,8 @@
     # One "health [...]" line before driving to each checkpoint, before and after each
     # photo, before returning, every health_drive_period_s while driving and when a goal
     # fails: rate/age of scan, odom, dock_status, camera topics; age of the latest TF;
-    # Wi-Fi rx/tx; 1-min load. Logged as a warning (with PROBLEMS: ...) when something is off.
+    # Wi-Fi rx/tx; 1-min load; robot pose; mean /cmd_vel vs. how far the robot moved in the
+    # window; Create 3 hazards. Logged as a warning (with PROBLEMS: ...) when something is off.
     health_log: true
     health_window_s: 5.0         # s, rates are averaged over this window
     health_drive_period_s: 10.0  # s between lines while driving (0 = off)

@@ -5,7 +5,9 @@ patrol_node records every message it receives here and, at fixed points of a run
 line per check: the rate and age of each topic, the age of the latest TF, how many bytes
 per second the network interface receives, and the laptop's load. That line shows
 whether the robot stopped sending (/odom, /tf), the link is full (rx MB/s), or the laptop
-is busy (load) when Nav2 falls behind.
+is busy (load) when Nav2 falls behind. It also compares the commanded velocity (/cmd_vel)
+with how far the robot really moved, and lists the Create 3 hazards (/hazard_detection),
+e.g. BACKUP_LIMIT when the base refuses to drive further backward.
 """
 from __future__ import annotations
 
@@ -177,11 +179,100 @@ def judge(exp: TopicExpectation, s: TopicStats) -> Optional[str]:
     return None
 
 
+class Samples:
+    """Timestamped values over a sliding window (cmd_vel, robot pose, hazards)."""
+
+    def __init__(self, window_s: float = 5.0, clock: Optional[Callable[[], float]] = None,
+                 maxlen: int = 5000):
+        import time
+        self.window_s = float(window_s)
+        self._clock = clock or time.monotonic
+        self._lock = threading.Lock()
+        self._q: Deque[Tuple[float, object]] = deque(maxlen=maxlen)
+
+    def add(self, value: object) -> None:
+        with self._lock:
+            self._q.append((self._clock(), value))
+
+    def values(self) -> List[Tuple[float, object]]:
+        now = self._clock()
+        with self._lock:
+            while self._q and now - self._q[0][0] > self.window_s:
+                self._q.popleft()
+            return list(self._q)
+
+
+# irobot_create_msgs/HazardDetection.type
+HAZARD_NAMES = {0: 'BACKUP_LIMIT', 1: 'BUMP', 2: 'CLIFF', 3: 'STALL', 4: 'WHEEL_DROP',
+                5: 'OBJECT_PROXIMITY'}
+# Hazards that stop the Create 3 from driving (OBJECT_PROXIMITY is only the IR sensors).
+HAZARD_EFFECT = {
+    'BACKUP_LIMIT': 'the Create 3 refuses to drive further backward',
+    'BUMP': 'bumper pressed',
+    'CLIFF': 'cliff sensor triggered',
+    'STALL': 'wheels stalled',
+    'WHEEL_DROP': 'a wheel dropped',
+}
+
+
+@dataclass
+class CmdSummary:
+    count: int
+    mean_vx: float          # m/s
+    reverse_share: float    # share of commands with vx < -0.01
+    max_abs_wz: float       # rad/s
+
+
+def summarize_cmd(samples: List[Tuple[float, object]]) -> Optional[CmdSummary]:
+    """Samples of (vx, wz) -> summary; None if no commands."""
+    if not samples:
+        return None
+    vx = [float(v[0]) for _, v in samples]
+    wz = [abs(float(v[1])) for _, v in samples]
+    return CmdSummary(len(vx), sum(vx) / len(vx), sum(1 for v in vx if v < -0.01) / len(vx),
+                      max(wz))
+
+
+def displacement(samples: List[Tuple[float, object]]) -> Optional[Tuple[float, float]]:
+    """Samples of (x, y, ...) -> (straight-line distance first -> last, seconds spanned)."""
+    if len(samples) < 2:
+        return None
+    (t0, p0), (t1, p1) = samples[0], samples[-1]
+    return ((p1[0] - p0[0]) ** 2 + (p1[1] - p0[1]) ** 2) ** 0.5, t1 - t0
+
+
+def motion_parts(hazards: List[Tuple[float, object]], cmd: Optional[CmdSummary],
+                 moved: Optional[Tuple[float, float]], min_cmd_vx: float = 0.05,
+                 min_moved: float = 0.10) -> Tuple[List[str], List[str]]:
+    """Log fields and problems for hazards, commanded velocity and actual motion."""
+    parts: List[str] = []
+    problems: List[str] = []
+    counts: Dict[str, int] = {}
+    for _, name in hazards:
+        counts[str(name)] = counts.get(str(name), 0) + 1
+    if counts:
+        parts.append('hazards=' + ','.join(f'{k}:{v}' for k, v in sorted(counts.items())))
+        for name, n in sorted(counts.items()):
+            if name in HAZARD_EFFECT:
+                problems.append(f'hazard {name} x{n} ({HAZARD_EFFECT[name]})')
+    if cmd is not None:
+        parts.append(f'cmd_vel vx={cmd.mean_vx:+.2f} reverse={cmd.reverse_share:.0%} '
+                     f'wz<={cmd.max_abs_wz:.2f}')
+    if moved is not None:
+        parts.append(f'moved={moved[0]:.2f}m/{moved[1]:.0f}s')
+        if (cmd is not None and abs(cmd.mean_vx) >= min_cmd_vx and moved[0] < min_moved
+                and moved[1] >= 2.0):
+            problems.append(f'commanded vx {cmd.mean_vx:+.2f} m/s but moved {moved[0]:.2f} m '
+                            f'in {moved[1]:.0f} s')
+    return parts, problems
+
+
 def health_line(phase: str, topics: List[Tuple[TopicExpectation, TopicStats]],
                 tf_ages: Dict[str, Optional[float]], tf_max_age: float,
                 net: Optional[Tuple[float, float]], iface: str, net_warn_bps: float,
                 load: Optional[float], load_warn: float,
-                extra: Optional[List[str]] = None) -> Tuple[str, List[str]]:
+                extra: Optional[List[str]] = None,
+                extra_problems: Optional[List[str]] = None) -> Tuple[str, List[str]]:
     """The log line and the list of problems found (empty: healthy)."""
     parts = [format_topic(exp.name, s) for exp, s in topics]
     problems = [p for p in (judge(exp, s) for exp, s in topics) if p]
@@ -203,6 +294,8 @@ def health_line(phase: str, topics: List[Tuple[TopicExpectation, TopicStats]],
             problems.append(f'load {load:.1f} (> {load_warn:g})')
     if extra:
         parts.extend(extra)
+    if extra_problems:
+        problems.extend(extra_problems)
     line = f'health [{phase}] ' + ' '.join(parts)
     if problems:
         line += ' | PROBLEMS: ' + '; '.join(problems)

@@ -5,6 +5,11 @@
 #   - global_costmap initial_transform_timeout 60 -> 86400 s: map -> base_link exists only
 #     after patrol_node sets AMCL's pose at the start of a run, which may be minutes after
 #     bringup; with 60 s the planner failed to activate and Nav2 aborted its bringup.
+#   - forward only: MPPI vx_min -0.35 -> 0.0, velocity_smoother min x -0.26 -> 0.0, and a
+#     behavior tree without the BackUp recovery (behavior_trees/navigate_to_pose_forward_only.xml).
+#     The Create 3 stops backing up after a short distance (no cliff sensors at the back:
+#     BACKUP_LIMIT hazard). MPPI reversed toward the pre-dock pose behind the robot, so the
+#     robot stood still, Nav2 reported "Failed to make progress" and the return timed out.
 
 bt_navigator:
   ros__parameters:
@@ -16,6 +21,8 @@ bt_navigator:
     default_server_timeout: 20
     wait_for_service_timeout: 1000
     action_server_result_timeout: 900.0
+    # forward only: Nav2's default tree without the BackUp recovery
+    default_nav_to_pose_bt_xml: "$(find-pkg-share aisle_guard)/behavior_trees/navigate_to_pose_forward_only.xml"
     navigators: ["navigate_to_pose", "navigate_through_poses"]
     navigate_to_pose:
       plugin: "nav2_bt_navigator::NavigateToPoseNavigator"
@@ -59,7 +66,7 @@ controller_server:
       vy_std: 0.2
       wz_std: 0.4
       vx_max: 0.5
-      vx_min: -0.35
+      vx_min: 0.0                # forward only (was -0.35): the Create 3 blocks backing up
       vy_max: 0.5
       wz_max: 1.9
       iteration_count: 1
@@ -294,7 +301,7 @@ velocity_smoother:
     scale_velocities: False
     feedback: "OPEN_LOOP"
     max_velocity: [0.26, 0.0, 1.0]
-    min_velocity: [-0.26, 0.0, -1.0]
+    min_velocity: [0.0, 0.0, -1.0]   # forward only (was -0.26)
     max_accel: [2.5, 0.0, 3.2]
     max_decel: [-2.5, 0.0, -3.2]
     odom_topic: "odom"
