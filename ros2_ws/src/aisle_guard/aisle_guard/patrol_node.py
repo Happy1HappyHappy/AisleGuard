@@ -1,4 +1,4 @@
-"""Aisle Guard patrol node (ROS 2 Humble, TurtleBot 4).
+"""Aisle Guard patrol node (ROS 2 Jazzy / Humble, TurtleBot 4).
 
 Listens on /patrol/command (std_msgs/String JSON, see docs/interfaces.md §1.1), drives
 to every viewing pose with Nav2, checks the safe area with LiDAR + depth, uploads photos

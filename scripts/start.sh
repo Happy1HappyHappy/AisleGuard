@@ -5,6 +5,7 @@
 #   scripts/start.sh                          # no robot: the mock robot plays rosbridge on :9090
 #   scripts/start.sh --dock-off               # mock robot whose dock is marked off (dock check demo)
 #   scripts/start.sh --robot 192.168.0.42     # the TurtleBot (run scripts/robot.sh on it first)
+#   scripts/start.sh --robot localhost        # ROS (scripts/robot.sh) runs on this laptop
 #   scripts/start.sh --lan                    # also serve the dashboard to other devices on the network
 #   scripts/start.sh --no-open                # don't open the browser
 #   scripts/start.sh -- --obstruct 0.8        # anything after -- goes to tools/mock_robot.py
@@ -110,7 +111,11 @@ local_ip_towards() {
 if [ -n "$ROBOT" ]; then
   export AISLE_GUARD_ROSBRIDGE_URL="ws://$ROBOT:$ROSBRIDGE_PORT"
   if [ -z "$PUBLIC_URL" ]; then
-    LAPTOP_IP=$(local_ip_towards "$ROBOT")
+    case "$ROBOT" in
+      # ROS runs on this laptop: patrol_node reaches the backend locally.
+      localhost|127.*) LAPTOP_IP=localhost ;;
+      *) LAPTOP_IP=$(local_ip_towards "$ROBOT") ;;
+    esac
     [ -n "$LAPTOP_IP" ] || die "can't tell this laptop's address on the robot's network; pass --public-url http://<laptop-ip>:$BACKEND_PORT"
     PUBLIC_URL="http://$LAPTOP_IP:$BACKEND_PORT"
   fi

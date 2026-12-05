@@ -1,4 +1,4 @@
-# aisle_guard (ROS 2 Humble, TurtleBot 4)
+# aisle_guard (ROS 2 Jazzy / Humble, TurtleBot 4)
 
 Robot side of Aisle Guard. `patrol_node` receives a patrol from the backend over rosbridge,
 drives to each viewing pose with Nav2, checks the safe area with LiDAR and the OAK-D depth
