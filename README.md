@@ -2,6 +2,18 @@
 
 CS5335 final project — Yu-Jing Wei, Claire Liu, Hana Feng.
 
+## How to start
+
+Put the robot on its dock. From the repo root, in two terminals:
+
+```bash
+scripts/robot.sh                     # 1: ROS: localization, Nav2, patrol_node, rosbridge
+scripts/start.sh --robot localhost   # 2: backend (:8000) and dashboard (http://localhost:5173)
+```
+
+Start terminal 2 once terminal 1 prints `Robot side is running`, then wait about 30 s
+before starting a run in the dashboard. Ctrl-C stops what a terminal started.
+
 Aisle Guard automates the inspection of emergency exits and other places that must stay
 clear. A TurtleBot 4 patrols a fixed set of viewing poses, checks whether anything is
 inside each **safe area** with its LiDAR and OAK-D depth camera, reports obstructions with
