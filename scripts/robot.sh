@@ -11,11 +11,13 @@
 #   scripts/robot.sh --no-nav                 # Nav2 already running: only patrol_node + rosbridge
 #   scripts/robot.sh --params my_params.yaml  # other patrol_node parameters
 #   scripts/robot.sh --nav2-params my_nav2.yaml  # other Nav2 parameters
+#   scripts/robot.sh --rviz                   # also open RViz (to set the initial pose by hand)
 #
 # Nav2 uses ros2_ws/src/aisle_guard/config/nav2.yaml (TurtleBot 4's, with a smaller inflation).
 #
 # Needs ROS 2 Jazzy (tested) or Humble and the TurtleBot 4 packages (README, "Running on
-# the TurtleBot 4"). Start the robot docked: it localizes from the dock pose.
+# the TurtleBot 4"). Start the robot docked: it localizes from the dock pose. To run this
+# side on the laptop together with the backend and dashboard: scripts/start.sh --with-robot
 
 set -euo pipefail
 
@@ -32,10 +34,11 @@ MAP="$ROOT/maps/floor.yaml"
 BUILD=0
 NAV=1
 PARAMS=""
+RVIZ=0
 NAV2_PARAMS="$WS/src/aisle_guard/config/nav2.yaml"
 WAIT_S=90
 
-usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -43,6 +46,7 @@ while [ $# -gt 0 ]; do
     --build) BUILD=1; shift ;;
     --no-nav) NAV=0; shift ;;
     --params) PARAMS=${2:?--params needs a .yaml}; shift 2 ;;
+    --rviz) RVIZ=1; shift ;;
     --nav2-params) NAV2_PARAMS=${2:?--nav2-params needs a .yaml}; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
@@ -77,6 +81,9 @@ set -u
 
 export PYTHONUNBUFFERED=1
 export RCUTILS_COLORIZED_OUTPUT=${RCUTILS_COLORIZED_OUTPUT:-1}
+# mawk (Ubuntu's default awk) reads a pipe in big blocks, which holds output back for
+# minutes; -W interactive makes it line by line. Other awks don't need (or know) the flag.
+if awk -W version 2>&1 | grep -q mawk; then AWK=(awk -W interactive); else AWK=(awk); fi
 PIDS=""
 NAMES=""
 WATCH_PID=""
@@ -90,7 +97,7 @@ run() {
   local prefix
   if [ -t 1 ]; then prefix=$(printf '\033[%sm%-9s\033[0m|' "$color" "$name"); else prefix=$(printf '%-9s|' "$name"); fi
   # The subshell's own stderr only carries bash's "Terminated" notices; the command's goes to awk.
-  ( "$@" 2>&1 | awk -v p="$prefix" '{ print p " " $0; fflush() }' ) 2>/dev/null &
+  ( "$@" 2>&1 | "${AWK[@]}" -v p="$prefix" '{ print p " " $0; fflush() }' ) 2>/dev/null &
   PIDS="$PIDS $!"
   disown $!  # we track it ourselves; keeps bash from printing job notices
   NAMES="$NAMES $name"
@@ -268,6 +275,9 @@ if [ "$NAV" = 1 ]; then
   say "Nav2 becomes active once AMCL has a pose (patrol_node sets it from the dock)"
 fi
 
+# RViz lists topics from the whole graph, so it runs as a super client.
+[ "$RVIZ" = 0 ] || run rviz cli ros2 launch turtlebot4_viz view_navigation.launch.py
+
 PATROL=(ros2 launch aisle_guard aisle_guard.launch.py rosbridge:=true)
 [ -z "$PARAMS" ] || PATROL+=(params_file:="$PARAMS")
 run patrol "${PATROL[@]}"
@@ -276,7 +286,7 @@ IP=$(hostname -I 2>/dev/null | awk '{ print $1 }')
 echo
 say "Robot side is running"
 echo "    rosbridge on ws://${IP:-<robot-ip>}:9090"
-echo "    On the laptop:  scripts/start.sh --robot ${IP:-<robot-ip>}"
+[ -n "${AISLE_GUARD_FROM_START:-}" ] || echo "    On the laptop:  scripts/start.sh --robot ${IP:-<robot-ip>}"
 echo "    Ctrl-C stops everything."
 echo
 
@@ -286,8 +296,10 @@ while sleep 1; do
   for pid in $PIDS; do
     if ! kill -0 "$pid" 2>/dev/null; then
       eval "name=\${$i}"
-      echo "${RED}$name stopped${RESET}; stopping the others." >&2
-      exit 1
+      if [ "$name" != rviz ]; then  # closing the RViz window is fine
+        echo "${RED}$name stopped${RESET}; stopping the others." >&2
+        exit 1
+      fi
     fi
     i=$((i + 1))
   done

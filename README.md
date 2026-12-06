@@ -136,7 +136,9 @@ dashboard at http://localhost:8000.
 
 The ROS side is tested on Ubuntu 24.04 + ROS 2 Jazzy with the TurtleBot 4 packages; it
 also runs on Ubuntu 22.04 + Humble. `scripts/robot.sh` uses whichever is installed
-(Jazzy first; `ROS_SETUP=/opt/ros/<distro>/setup.bash` to choose).
+(Jazzy first; `ROS_SETUP=/opt/ros/<distro>/setup.bash` to choose). On Jazzy, `/cmd_vel`
+takes `TwistStamped`, so drive by hand with
+`teleop_twist_keyboard --ros-args -p stamped:=true`.
 
 ### 1. Build the map (once)
 
@@ -144,11 +146,12 @@ Drive the robot by hand while SLAM Toolbox builds the map, then save it:
 
 ```bash
 ros2 launch turtlebot4_navigation slam.launch.py
-ros2 run teleop_twist_keyboard teleop_twist_keyboard
-ros2 run nav2_map_server map_saver_cli -f ~/maps/floor
+ros2 run teleop_twist_keyboard teleop_twist_keyboard   # Jazzy: add --ros-args -p stamped:=true
+ros2 run nav2_map_server map_saver_cli -f maps/floor --ros-args -p map_subscribe_transient_local:=true
 ```
 
-Upload `~/maps/floor.yaml` and `~/maps/floor.pgm` in the dashboard, set the dock pose
+Run these from the repo root so the map lands in `maps/` (the scripts load
+`maps/floor.yaml` by default). Upload `maps/floor.yaml` and `maps/floor.pgm` in the dashboard, set the dock pose
 (where the robot sits when docked, arrow pointing at the dock), and draw the safe areas.
 
 ### 2. Build the package
@@ -162,11 +165,45 @@ source install/setup.bash
 
 ### 3. Start everything
 
-On the robot / ROS machine, with the robot docked, start localization with the map,
-Nav2 and `patrol_node` + rosbridge in one terminal. Nav2 starts once AMCL is active; it
-only becomes active itself after AMCL has a pose, which `patrol_node` sets from the dock
-pose at the start of a run, so the script doesn't wait for it. Ctrl-C stops them all (`--map` for another map, `--build` to `colcon build`
-first, `--no-nav` if Nav2 is already running, `--nav2-params` for other Nav2 parameters).
+Put the robot on its dock first.
+
+**Option A: everything on the laptop, one terminal.** Use this when the laptop runs ROS
+(the robot only provides its sensors and base over the network):
+
+```bash
+scripts/start.sh --with-robot          # localization, Nav2, patrol_node, rosbridge, backend, dashboard
+scripts/start.sh --with-robot --rviz   # the same, plus RViz
+```
+
+`--map maps/<name>.yaml` picks another map (default `maps/floor.yaml`). Output from each
+program is prefixed with its name, and Ctrl-C stops everything (the ROS nodes get a few
+seconds to shut down).
+
+**Option B: the ROS side and the dashboard in separate terminals.** Start the ROS side
+(on the robot / ROS machine, or on the laptop) with `scripts/robot.sh`: localization with
+the map, Nav2 and `patrol_node` + rosbridge. Nav2 starts once AMCL is active; it only
+becomes active itself after AMCL has a pose, which `patrol_node` sets from the dock pose at
+the start of a run, so the script doesn't wait for it. Ctrl-C stops them all (`--map` for
+another map, `--build` to `colcon build` first, `--no-nav` if Nav2 is already running,
+`--nav2-params` for other Nav2 parameters, `--rviz` to open RViz).
+
+```bash
+scripts/robot.sh
+```
+
+On the laptop, start the backend and the dashboard pointed at the robot. The script works
+out the laptop address the robot uploads photos to (`--public-url` to set it yourself):
+
+```bash
+scripts/start.sh --robot <robot-ip>
+scripts/start.sh --robot localhost     # when scripts/robot.sh runs on this laptop
+```
+
+**Initial pose.** Nav2 finishes starting only once localization knows where the robot is.
+With the robot docked and a dock pose set in the dashboard, starting a run is enough:
+`patrol_node` checks the dock with the LiDAR and sets the initial pose from it. Otherwise,
+set it in RViz with **2D Pose Estimate**. `ros2 lifecycle get /bt_navigator` prints
+`active` once Nav2 is ready.
 
 Nav2 runs with `ros2_ws/src/aisle_guard/config/nav2.yaml`, a copy of TurtleBot 4's
 `nav2.yaml` with `inflation_radius` lowered from 0.45 m to 0.25 m so it can plan between
@@ -190,18 +227,6 @@ bringup still stalls, `robot.sh` brings the Nav2 nodes up by hand 20 s after AMC
 pose. `LOCAL_DISCOVERY=0 scripts/robot.sh` turns the local server off. To query the
 nodes from another terminal, use the same list:
 `export ROS_DISCOVERY_SERVER="127.0.0.1:11888;;;;;;;;10.245.131.96:11811"`.
-
-```bash
-scripts/robot.sh
-```
-
-On the laptop, start the backend and the dashboard pointed at the robot. The script works
-out the laptop address the robot uploads photos to (`--public-url` to set it yourself):
-
-```bash
-scripts/start.sh --robot <robot-ip>
-scripts/start.sh --robot localhost     # when scripts/robot.sh runs on this laptop
-```
 
 When ROS runs on the laptop, everything `patrol_node` subscribes to crosses Wi-Fi, and
 with the TurtleBot 4 discovery server even the laptop's own nodes find each other through
@@ -229,8 +254,9 @@ something is off it is logged as a warning ending in `PROBLEMS: ...`, for exampl
 By hand, the robot side is:
 
 ```bash
-ros2 launch turtlebot4_navigation localization.launch.py map:=$HOME/maps/floor.yaml
+ros2 launch turtlebot4_navigation localization.launch.py map:=$PWD/maps/floor.yaml
 ros2 launch turtlebot4_navigation nav2.launch.py params_file:=ros2_ws/src/aisle_guard/config/nav2.yaml
+ros2 launch turtlebot4_viz view_navigation.launch.py   # RViz, optional
 ros2 launch aisle_guard aisle_guard.launch.py rosbridge:=true
 ```
 
