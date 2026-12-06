@@ -1,0 +1,54 @@
+[WARN] [1796512227.255181016] [rcl.logging_rosout]: Publisher already registered for node name: 'patrol_node'. If this is due to multiple nodes with the same name then all logs for the logger named 'patrol_node' will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[INFO] [1796512227.329839832] [patrol_node]: Aisle Guard patrol_node ready (commands on /patrol/command, status on /patrol/status, depth off, docking on)
+[INFO] [1796512228.091605323] [patrol_node]: static map received (268x499 @ 0.050 m)
+[INFO] [1796512246.401456095] [patrol_node]: [run 40] starting
+[WARN] [1796512251.416718120] [patrol_node]: dock check skipped: no LiDAR scan received
+[INFO] [1796512251.417407645] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512251.428198320] [patrol_node]: [run 40] starting (waiting for amcl to be active)
+[INFO] [1796512251.429404216] [patrol_node]: [run 40] starting (waiting for AMCL to have a pose)
+[INFO] [1796512253.443643450] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512255.455532981] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512257.469837981] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512259.482773229] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512261.498408460] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512263.510711531] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512265.520856417] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512267.530341395] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512269.541238325] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512271.551456401] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512273.563192889] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512275.574856411] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512277.587984976] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512279.601539751] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512281.612674961] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512283.623421169] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512285.633730025] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512287.643540695] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512289.655897509] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512291.668873395] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512293.681189141] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512295.694111767] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512297.705239980] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512299.716676782] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512301.729188703] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512303.742780864] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512305.753785511] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512307.767064462] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512309.776726354] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512311.786697445] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512313.799446336] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512315.810752354] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512317.824785635] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512319.835572595] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512321.849563955] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512323.861137439] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512325.872008672] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512327.884325450] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512329.896827154] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512331.908738537] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512333.922344471] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512335.934242354] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512337.946523745] [patrol_node]: Publishing Initial Pose
+[INFO] [1796512339.957474033] [patrol_node]: Publishing Initial Pose
+[ERROR] [1796512341.467257553] [patrol_node]: [run 40] did not leave the dock: Nav2 not ready after 90 s: waiting for AMCL to have a pose (AMCL needs /scan and /odom from the robot: check `ros2 topic hz /odom`; without a dock pose, set the initial pose in RViz)
+[INFO] [1796512341.467652826] [patrol_node]: [run 40] failed (did not leave the dock: Nav2 not ready after 90 s: waiting for AMCL to have a pose (AMCL needs /scan and /odom from the robot: check `ros2 topic hz /odom`; without a dock pose, set the initial pose in RViz))

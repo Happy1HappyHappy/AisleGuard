@@ -1,0 +1,18 @@
+12:06:01 websockets.server: server listening on 127.0.0.1:9090
+12:06:01 mock_robot: mock rosbridge + robot listening on ws://localhost:9090
+12:06:02 websockets.server: connection open
+12:06:02 mock_robot: client connected from ('127.0.0.1', 43822)
+12:06:14 websockets.server: connection closed
+12:06:14 mock_robot: client disconnected
+12:06:14 websockets.server: connection handler failed
+Traceback (most recent call last):
+  File "/home/robo/AisleGuard/.venv/lib/python3.12/site-packages/websockets/asyncio/server.py", line 762, in protocol_handler
+    await handler(connection)
+  File "/home/robo/AisleGuard/tools/mock_robot.py", line 45, in handle_connection
+    async for raw in ws:
+  File "/home/robo/AisleGuard/.venv/lib/python3.12/site-packages/websockets/asyncio/connection.py", line 238, in __aiter__
+    yield await self.recv()
+          ^^^^^^^^^^^^^^^^^
+  File "/home/robo/AisleGuard/.venv/lib/python3.12/site-packages/websockets/asyncio/connection.py", line 323, in recv
+    raise self.close_exc
+websockets.exceptions.ConnectionClosedError: received 1011 (internal error); then sent 1011 (internal error)

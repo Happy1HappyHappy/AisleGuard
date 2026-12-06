@@ -1,0 +1,353 @@
+[WARN] [1796513468.654213201] [rcl.logging_rosout]: Publisher already registered for node name: 'patrol_node'. If this is due to multiple nodes with the same name then all logs for the logger named 'patrol_node' will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[INFO] [1796513468.732158084] [patrol_node]: Aisle Guard patrol_node ready (commands on /patrol/command, status on /patrol/status, depth off, docking on)
+[INFO] [1796513469.267175354] [patrol_node]: static map received (268x499 @ 0.050 m)
+[INFO] [1796513548.385818461] [patrol_node]: [run 42] starting
+[WARN] [1796513548.653252948] [patrol_node]: [run 42] health [start] scan=8.2Hz/0.0s odom=17.4Hz/0.0s dock_status=2.4Hz/0.0s rgb_info=23.0Hz/0.0s rgb=never tf[odom->base_link]=0.11s tf[map->odom]=none tf[base_link->rplidar_link]=0.00s wlo1 rx=0.42MB/s tx=0.14MB/s load=1.39 cameras=off | PROBLEMS: tf map->odom: no transform
+[INFO] [1796513558.608668415] [patrol_node]: [run 42] dock check ok: dock pose confirmed (off by 0.02 m, 0.5°)
+[INFO] [1796513558.608977019] [patrol_node]: [run 42] starting (dock pose confirmed (off by 0.02 m, 0.5°))
+[INFO] [1796513558.609395298] [patrol_node]: Publishing Initial Pose
+[INFO] [1796513558.616253160] [patrol_node]: [run 42] starting (waiting for amcl to be active)
+[INFO] [1796513558.617524618] [patrol_node]: [run 42] starting (waiting for AMCL to have a pose)
+[INFO] [1796513558.688860397] [patrol_node]: [run 42] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796513561.426243385] [patrol_node]: [run 42] Nav2 is active
+[INFO] [1796513561.426811146] [patrol_node]: [run 42] undocking
+[INFO] [1796513561.427176952] [patrol_node]: Undocking...
+[INFO] [1796513573.291510984] [patrol_node]: Undock succeeded
+[WARN] [1796513573.294277615] [patrol_node]: [run 42] health [before-drive cp=17] scan=6.2Hz/0.0s odom=13.8Hz/0.0s dock_status=2.0Hz/0.0s rgb_info=19.6Hz/0.0s rgb=never tf[odom->base_link]=1.77s tf[map->odom]=0.85s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.27MB/s tx=0.21MB/s load=1.45 cameras=off pose=(-0.03,-0.03,-101deg) moved=0.08m/5s | PROBLEMS: tf odom->base_link: latest is 1.77 s old; tf map->odom: latest is 0.85 s old
+[INFO] [1796513573.297241512] [patrol_node]: [run 42] navigating checkpoint=17
+[INFO] [1796513573.299766591] [patrol_node]: Navigating to goal: 0.34 -0.657...
+[INFO] [1796513580.741858155] [patrol_node]: [run 42] observing checkpoint=17
+[INFO] [1796513581.768593776] [patrol_node]: [run 42] health [before-photo cp=17] scan=8.0Hz/0.0s odom=19.6Hz/0.0s dock_status=2.0Hz/0.3s rgb_info=26.4Hz/0.0s rgb=4.0Hz/0.0s tf[odom->base_link]=0.14s tf[map->odom]=-0.74s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.65MB/s tx=0.16MB/s load=1.62 cameras=on pose=(0.37,-0.71,-60deg) cmd_vel vx=+0.11 reverse=0% wz<=0.38 moved=0.45m/4s
+[INFO] [1796513585.426932304] [patrol_node]: [run 42] observing result=clear checkpoint=17
+[INFO] [1796513585.430497463] [patrol_node]: [run 42] health [after-photo cp=17] scan=7.4Hz/0.0s odom=13.6Hz/0.0s dock_status=2.0Hz/0.1s rgb_info=16.8Hz/0.0s rgb=14.4Hz/0.0s tf[odom->base_link]=0.09s tf[map->odom]=-0.82s tf[base_link->rplidar_link]=0.00s wlo1 rx=2.55MB/s tx=0.23MB/s load=1.62 cameras=off pose=(0.36,-0.71,-61deg) cmd_vel vx=+0.00 reverse=0% wz<=0.29 moved=0.01m/4s
+[INFO] [1796513585.431459263] [patrol_node]: [run 42] health [before-return] scan=7.4Hz/0.0s odom=13.6Hz/0.0s dock_status=2.0Hz/0.1s rgb_info=16.8Hz/0.0s rgb=14.4Hz/0.0s tf[odom->base_link]=0.10s tf[map->odom]=-0.81s tf[base_link->rplidar_link]=0.00s wlo1 rx=2.55MB/s tx=0.23MB/s load=1.62 cameras=off pose=(0.36,-0.71,-61deg) cmd_vel vx=+0.00 reverse=0% wz<=0.29 moved=0.01m/4s
+[INFO] [1796513585.431837943] [patrol_node]: [run 42] returning
+[INFO] [1796513585.432238857] [patrol_node]: Navigating to goal: -0.11591996861247844 -0.45097403244830137...
+[INFO] [1796513594.088897985] [patrol_node]: [run 42] docking
+[INFO] [1796513594.089211117] [patrol_node]: Docking...
+[INFO] [1796513612.788017682] [patrol_node]: Dock succeeded
+[INFO] [1796513612.788331194] [patrol_node]: [run 42] done
+[INFO] [1796513627.587862768] [patrol_node]: [run 43] starting
+[INFO] [1796513627.588934269] [patrol_node]: [run 43] health [start] scan=8.2Hz/0.0s odom=19.2Hz/0.0s dock_status=2.0Hz/0.2s rgb_info=24.8Hz/0.0s rgb=0.0Hz/42.2s tf[odom->base_link]=0.06s tf[map->odom]=-0.83s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.48MB/s tx=0.11MB/s load=1.81 cameras=off pose=(-0.00,0.08,77deg) moved=0.00m/4s
+[INFO] [1796513627.978534116] [patrol_node]: [run 43] dock check ok: dock pose confirmed (off by 0.02 m, 0.0°)
+[INFO] [1796513627.978843560] [patrol_node]: [run 43] starting (dock pose confirmed (off by 0.02 m, 0.0°))
+[INFO] [1796513627.979068870] [patrol_node]: Publishing Initial Pose
+[INFO] [1796513627.990998349] [patrol_node]: [run 43] starting (waiting for amcl to be active)
+[INFO] [1796513627.993403623] [patrol_node]: [run 43] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796513627.995283742] [patrol_node]: [run 43] Nav2 is active
+[INFO] [1796513627.995567104] [patrol_node]: [run 43] undocking
+[INFO] [1796513627.995741685] [patrol_node]: Undocking...
+[INFO] [1796513633.835910243] [patrol_node]: Undock succeeded
+[INFO] [1796513634.294881955] [patrol_node]: [run 43] health [before-drive cp=17] scan=8.8Hz/0.0s odom=18.8Hz/0.0s dock_status=2.0Hz/0.5s rgb_info=22.8Hz/0.0s rgb=0.0Hz/48.4s tf[odom->base_link]=0.31s tf[map->odom]=-0.55s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.25MB/s tx=0.23MB/s load=1.75 cameras=off pose=(-0.00,-0.06,-98deg) moved=0.07m/5s
+[INFO] [1796513634.297385209] [patrol_node]: [run 43] navigating checkpoint=17
+[INFO] [1796513634.299039165] [patrol_node]: Navigating to goal: 0.34 -0.657...
+[INFO] [1796513641.496297445] [patrol_node]: [run 43] observing checkpoint=17
+[WARN] [1796513642.790639198] [patrol_node]: [run 43] health [before-photo cp=17] scan=6.8Hz/0.4s odom=13.8Hz/0.4s dock_status=1.6Hz/1.0s rgb_info=18.8Hz/0.4s rgb=3.4Hz/0.4s tf[odom->base_link]=0.51s tf[map->odom]=-0.44s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.51MB/s tx=0.16MB/s load=1.63 cameras=on pose=(0.38,-0.79,-61deg) cmd_vel vx=+0.13 reverse=0% wz<=0.28 moved=0.58m/4s | PROBLEMS: tf odom->base_link: latest is 0.51 s old
+[INFO] [1796513646.108606891] [patrol_node]: [run 43] observing result=clear checkpoint=17
+[INFO] [1796513646.111557455] [patrol_node]: [run 43] health [after-photo cp=17] scan=8.4Hz/0.1s odom=14.2Hz/0.1s dock_status=2.0Hz/0.6s rgb_info=18.0Hz/0.0s rgb=16.2Hz/0.0s tf[odom->base_link]=0.13s tf[map->odom]=-0.86s tf[base_link->rplidar_link]=0.00s wlo1 rx=2.43MB/s tx=0.28MB/s load=1.58 cameras=off pose=(0.38,-0.79,-61deg) cmd_vel vx=+0.00 reverse=0% wz<=0.28 moved=0.02m/4s
+[INFO] [1796513646.112413334] [patrol_node]: [run 43] health [before-return] scan=8.4Hz/0.1s odom=14.2Hz/0.1s dock_status=2.0Hz/0.6s rgb_info=18.0Hz/0.0s rgb=16.2Hz/0.0s tf[odom->base_link]=0.13s tf[map->odom]=-0.85s tf[base_link->rplidar_link]=0.00s wlo1 rx=2.43MB/s tx=0.28MB/s load=1.58 cameras=off pose=(0.38,-0.79,-61deg) cmd_vel vx=+0.00 reverse=0% wz<=0.28 moved=0.02m/4s
+[INFO] [1796513646.112717918] [patrol_node]: [run 43] returning
+[INFO] [1796513646.113070615] [patrol_node]: Navigating to goal: -0.11591996861247844 -0.45097403244830137...
+[INFO] [1796513655.004560795] [patrol_node]: [run 43] docking
+[INFO] [1796513655.007015660] [patrol_node]: Docking...
+[INFO] [1796513674.610673422] [patrol_node]: Dock succeeded
+[INFO] [1796513674.613374153] [patrol_node]: [run 43] done
+[INFO] [1796513748.024057732] [patrol_node]: [run 44] starting
+[INFO] [1796513748.026781374] [patrol_node]: [run 44] health [start] scan=8.2Hz/0.1s odom=20.2Hz/0.0s dock_status=2.0Hz/0.6s rgb_info=27.0Hz/0.0s rgb=0.0Hz/101.9s tf[odom->base_link]=0.09s tf[map->odom]=-0.87s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.13MB/s load=1.96 cameras=off pose=(-0.01,0.11,82deg) moved=0.00m/4s
+[INFO] [1796513748.813424209] [patrol_node]: [run 44] dock check ok: dock pose confirmed (off by 0.01 m, 4.0°)
+[INFO] [1796513748.815774125] [patrol_node]: [run 44] starting (dock pose confirmed (off by 0.01 m, 4.0°))
+[INFO] [1796513748.816256582] [patrol_node]: Publishing Initial Pose
+[INFO] [1796513748.817007421] [patrol_node]: [run 44] starting (waiting for amcl to be active)
+[INFO] [1796513748.818917011] [patrol_node]: [run 44] starting (waiting for AMCL to have a pose)
+[INFO] [1796513748.881488104] [patrol_node]: [run 44] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796513748.882314499] [patrol_node]: [run 44] Nav2 is active
+[INFO] [1796513748.882575266] [patrol_node]: [run 44] undocking
+[INFO] [1796513748.882731440] [patrol_node]: Undocking...
+[INFO] [1796513754.648033480] [patrol_node]: Undock succeeded
+[INFO] [1796513754.649011289] [patrol_node]: [run 44] health [before-drive cp=17] scan=8.0Hz/0.0s odom=19.6Hz/0.0s dock_status=2.0Hz/0.3s rgb_info=27.8Hz/0.0s rgb=0.0Hz/108.5s tf[odom->base_link]=0.12s tf[map->odom]=-0.85s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.28MB/s tx=0.21MB/s load=1.97 cameras=off pose=(-0.00,-0.03,-96deg) moved=0.07m/4s
+[INFO] [1796513754.649347041] [patrol_node]: [run 44] navigating checkpoint=17
+[INFO] [1796513754.649634079] [patrol_node]: Navigating to goal: 0.34 -0.657...
+[INFO] [1796513760.912695571] [patrol_node]: [run 44] observing checkpoint=17
+[INFO] [1796513762.090216134] [patrol_node]: [run 44] health [before-photo cp=17] scan=8.2Hz/0.0s odom=13.6Hz/0.0s dock_status=2.0Hz/0.7s rgb_info=17.4Hz/0.0s rgb=3.8Hz/0.0s tf[odom->base_link]=0.26s tf[map->odom]=-0.66s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.60MB/s tx=0.15MB/s load=1.82 cameras=on pose=(0.30,-0.69,-59deg) cmd_vel vx=+0.11 reverse=0% wz<=0.38 moved=0.62m/4s
+[INFO] [1796513765.634210960] [patrol_node]: [run 44] observing result=clear checkpoint=17
+[INFO] [1796513765.637067557] [patrol_node]: [run 44] health [after-photo cp=17] scan=8.0Hz/0.0s odom=15.6Hz/0.0s dock_status=2.0Hz/0.1s rgb_info=20.8Hz/0.0s rgb=18.0Hz/0.0s tf[odom->base_link]=0.16s tf[map->odom]=-0.73s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.22MB/s tx=0.17MB/s load=1.82 cameras=off pose=(0.30,-0.69,-59deg) cmd_vel vx=+0.00 reverse=0% wz<=0.26 moved=0.01m/4s
+[INFO] [1796513765.637891306] [patrol_node]: [run 44] health [before-return] scan=8.0Hz/0.0s odom=15.6Hz/0.0s dock_status=2.0Hz/0.1s rgb_info=20.8Hz/0.0s rgb=18.0Hz/0.0s tf[odom->base_link]=0.17s tf[map->odom]=-0.72s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.22MB/s tx=0.17MB/s load=1.82 cameras=off pose=(0.30,-0.69,-59deg) cmd_vel vx=+0.00 reverse=0% wz<=0.26 moved=0.01m/4s
+[INFO] [1796513765.638263048] [patrol_node]: [run 44] returning
+[INFO] [1796513765.638827074] [patrol_node]: Navigating to goal: -0.11591996861247844 -0.45097403244830137...
+[INFO] [1796513775.691707539] [patrol_node]: [run 44] health [driving 10s] scan=8.2Hz/0.1s odom=16.0Hz/0.1s dock_status=2.0Hz/0.2s rgb_info=19.8Hz/0.1s rgb=0.0Hz/10.1s tf[odom->base_link]=0.18s tf[map->odom]=-0.82s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.16MB/s load=4.08 cameras=off pose=(0.20,-0.36,75deg) cmd_vel vx=+0.06 reverse=0% wz<=0.39 moved=0.37m/4s
+[INFO] [1796513785.887347022] [patrol_node]: [run 44] health [driving 20s] scan=7.4Hz/0.2s odom=14.8Hz/0.2s dock_status=2.0Hz/0.4s rgb_info=18.8Hz/0.2s rgb=0.0Hz/20.1s tf[odom->base_link]=0.25s tf[map->odom]=-0.52s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.14MB/s load=5.03 cameras=off pose=(0.20,-0.36,-71deg) cmd_vel vx=+0.00 reverse=0% wz<=0.13 moved=0.03m/3s
+[WARN] [1796513795.847991531] [patrol_node]: [run 44] health [driving 30s] scan=7.6Hz/0.0s odom=18.0Hz/0.5s dock_status=2.0Hz/0.5s rgb_info=25.6Hz/0.0s rgb=0.0Hz/30.3s tf[odom->base_link]=0.51s tf[map->odom]=-0.35s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.14MB/s load=4.57 cameras=off pose=(0.22,-0.34,117deg) cmd_vel vx=+0.01 reverse=0% wz<=0.74 moved=0.02m/3s | PROBLEMS: tf odom->base_link: latest is 0.51 s old
+[WARN] [1796513806.826137621] [patrol_node]: [run 44] health [driving 41s] scan=6.0Hz/1.2s odom=11.4Hz/0.4s dock_status=1.6Hz/1.5s rgb_info=14.8Hz/1.2s rgb=0.0Hz/41.2s tf[odom->base_link]=1.49s tf[map->odom]=0.63s tf[base_link->rplidar_link]=0.00s wlo1 rx=2.02MB/s tx=0.28MB/s load=3.71 cameras=off pose=(0.19,-0.23,-29deg) cmd_vel vx=+0.00 reverse=0% wz<=0.13 moved=0.02m/2s | PROBLEMS: tf odom->base_link: latest is 1.49 s old; tf map->odom: latest is 0.63 s old
+[INFO] [1796513817.226207326] [patrol_node]: [run 44] health [driving 51s] scan=7.4Hz/0.1s odom=15.6Hz/0.1s dock_status=2.0Hz/0.5s rgb_info=19.4Hz/0.1s rgb=0.0Hz/51.4s tf[odom->base_link]=0.46s tf[map->odom]=-0.43s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.44MB/s tx=0.24MB/s load=3.37 cameras=off pose=(0.11,-0.18,101deg) cmd_vel vx=+0.01 reverse=0% wz<=0.43 moved=0.08m/3s
+[INFO] [1796513827.196327633] [patrol_node]: [run 44] health [driving 62s] scan=7.8Hz/0.2s odom=17.4Hz/0.2s dock_status=2.0Hz/0.9s rgb_info=23.8Hz/0.2s rgb=0.0Hz/61.6s tf[odom->base_link]=0.30s tf[map->odom]=-0.60s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.29MB/s tx=0.20MB/s load=3.00 cameras=off pose=(0.12,-0.16,153deg) cmd_vel vx=+0.00 reverse=0% wz<=0.16 moved=0.02m/4s
+[INFO] [1796513837.333962221] [patrol_node]: [run 44] health [driving 72s] scan=7.8Hz/0.1s odom=15.2Hz/0.1s dock_status=1.6Hz/0.9s rgb_info=20.0Hz/0.1s rgb=0.0Hz/71.7s tf[odom->base_link]=0.24s tf[map->odom]=-0.68s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.50MB/s tx=0.14MB/s load=2.62 cameras=off pose=(0.04,-0.14,80deg) cmd_vel vx=+0.00 reverse=0% wz<=0.32 moved=0.01m/4s
+[INFO] [1796513847.423401554] [patrol_node]: [run 44] health [driving 82s] scan=8.0Hz/0.1s odom=17.8Hz/0.1s dock_status=2.0Hz/1.1s rgb_info=24.4Hz/0.1s rgb=0.0Hz/81.8s tf[odom->base_link]=0.25s tf[map->odom]=-0.69s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.15MB/s load=2.69 cameras=off pose=(0.05,-0.13,109deg) cmd_vel vx=+0.00 reverse=0% wz<=0.32 moved=0.02m/4s
+[WARN] [1796513857.535934338] [patrol_node]: [run 44] health [driving 92s] scan=6.4Hz/0.0s odom=12.8Hz/0.0s dock_status=2.0Hz/0.0s rgb_info=16.8Hz/0.0s rgb=0.0Hz/91.9s tf[odom->base_link]=1.60s tf[map->odom]=0.69s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.52MB/s tx=0.19MB/s load=2.51 cameras=off pose=(0.04,-0.09,5deg) cmd_vel vx=+0.00 reverse=0% wz<=0.41 moved=0.01m/2s | PROBLEMS: tf odom->base_link: latest is 1.60 s old; tf map->odom: latest is 0.69 s old
+[INFO] [1796513867.619364387] [patrol_node]: [run 44] health [driving 102s] scan=8.4Hz/0.1s odom=16.8Hz/0.0s dock_status=2.4Hz/0.2s rgb_info=21.4Hz/0.1s rgb=0.0Hz/102.0s tf[odom->base_link]=0.14s tf[map->odom]=-0.82s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.54MB/s tx=0.21MB/s load=2.44 cameras=off pose=(-0.05,-0.12,149deg) cmd_vel vx=+0.01 reverse=0% wz<=0.62 moved=0.06m/4s
+[INFO] [1796513877.648368353] [patrol_node]: [run 44] health [driving 112s] scan=8.2Hz/0.0s odom=19.2Hz/0.0s dock_status=2.0Hz/0.2s rgb_info=25.4Hz/0.0s rgb=0.0Hz/112.1s tf[odom->base_link]=0.11s tf[map->odom]=-0.77s tf[base_link->rplidar_link]=0.00s wlo1 rx=2.17MB/s tx=0.27MB/s load=2.30 cameras=off pose=(-0.01,-0.11,99deg) cmd_vel vx=+0.00 reverse=0% wz<=1.00 moved=0.04m/4s
+[WARN] [1796513885.792098733] [patrol_node]: navigation timed out after 120.0 s
+[INFO] [1796513885.793257005] [patrol_node]: [run 44] health [nav-timeout] scan=8.0Hz/0.0s odom=18.6Hz/0.0s dock_status=2.0Hz/0.4s rgb_info=26.0Hz/0.0s rgb=0.0Hz/120.2s tf[odom->base_link]=0.10s tf[map->odom]=-0.74s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.48MB/s tx=0.14MB/s load=2.27 cameras=off pose=(-0.09,-0.15,94deg) cmd_vel vx=+0.01 reverse=0% wz<=0.56 moved=0.07m/4s
+[INFO] [1796513885.793524082] [patrol_node]: Canceling current task.
+[WARN] [1796513885.794650081] [patrol_node]: pre-dock pose not reached; trying to dock anyway
+[INFO] [1796513885.795018694] [patrol_node]: [run 44] docking
+[INFO] [1796513885.796016305] [patrol_node]: Docking...
+[INFO] [1796513912.987971737] [patrol_node]: Dock succeeded
+[INFO] [1796513912.988508075] [patrol_node]: [run 44] done
+[INFO] [1796513980.795933556] [patrol_node]: [run 45] starting
+[INFO] [1796513980.796921304] [patrol_node]: [run 45] health [start] scan=8.0Hz/0.1s odom=16.8Hz/0.0s dock_status=2.0Hz/0.2s rgb_info=21.2Hz/0.0s rgb=0.0Hz/215.2s tf[odom->base_link]=0.12s tf[map->odom]=-0.87s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.12MB/s load=1.59 cameras=off pose=(-0.00,0.15,75deg) moved=0.00m/4s
+[INFO] [1796513981.172630898] [patrol_node]: [run 45] dock check ok: dock pose confirmed (off by 0.01 m, 1.0°)
+[INFO] [1796513981.172977948] [patrol_node]: [run 45] starting (dock pose confirmed (off by 0.01 m, 1.0°))
+[INFO] [1796513981.173230346] [patrol_node]: Publishing Initial Pose
+[INFO] [1796513981.173758005] [patrol_node]: [run 45] starting (waiting for amcl to be active)
+[INFO] [1796513981.175646061] [patrol_node]: [run 45] starting (waiting for AMCL to have a pose)
+[INFO] [1796513981.489949381] [patrol_node]: [run 45] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796513981.493002417] [patrol_node]: [run 45] Nav2 is active
+[INFO] [1796513981.495135868] [patrol_node]: [run 45] undocking
+[INFO] [1796513981.496660001] [patrol_node]: Undocking...
+[INFO] [1796513987.190106864] [patrol_node]: Undock succeeded
+[INFO] [1796513987.191368760] [patrol_node]: [run 45] health [before-drive cp=17] scan=8.0Hz/0.1s odom=17.0Hz/0.0s dock_status=2.0Hz/0.8s rgb_info=22.0Hz/0.0s rgb=0.0Hz/221.6s tf[odom->base_link]=0.11s tf[map->odom]=-0.85s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.74MB/s tx=0.22MB/s load=1.50 cameras=off pose=(-0.01,-0.03,-99deg) moved=0.08m/4s
+[INFO] [1796513987.191617050] [patrol_node]: [run 45] navigating checkpoint=17
+[INFO] [1796513987.191868766] [patrol_node]: Navigating to goal: 0.34 -0.657...
+[INFO] [1796513993.374972131] [patrol_node]: [run 45] observing checkpoint=17
+[INFO] [1796513994.389089108] [patrol_node]: [run 45] health [before-photo cp=17] scan=7.8Hz/0.2s odom=16.2Hz/0.1s dock_status=2.4Hz/0.0s rgb_info=22.2Hz/0.1s rgb=5.2Hz/0.1s tf[odom->base_link]=0.20s tf[map->odom]=-0.78s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.55MB/s tx=0.17MB/s load=1.46 cameras=on pose=(0.37,-0.71,-61deg) cmd_vel vx=+0.14 reverse=0% wz<=0.40 moved=0.63m/4s
+[INFO] [1796513999.007654527] [patrol_node]: [run 45] observing result=obstructed checkpoint=17
+[INFO] [1796513999.010358428] [patrol_node]: [run 45] health [after-photo cp=17] scan=5.6Hz/0.0s odom=11.4Hz/0.0s dock_status=1.8Hz/0.3s rgb_info=16.6Hz/0.0s rgb=16.6Hz/0.0s tf[odom->base_link]=0.13s tf[map->odom]=-0.77s tf[base_link->rplidar_link]=0.00s wlo1 rx=2.19MB/s tx=0.23MB/s load=1.58 cameras=off pose=(0.37,-0.71,-61deg) cmd_vel vx=+0.00 reverse=0% wz<=0.00 moved=0.00m/4s
+[INFO] [1796513999.011336766] [patrol_node]: [run 45] health [before-return] scan=5.6Hz/0.0s odom=11.4Hz/0.0s dock_status=1.8Hz/0.3s rgb_info=16.6Hz/0.0s rgb=16.6Hz/0.0s tf[odom->base_link]=0.14s tf[map->odom]=-0.77s tf[base_link->rplidar_link]=0.00s wlo1 rx=2.19MB/s tx=0.23MB/s load=1.58 cameras=off pose=(0.37,-0.71,-61deg) cmd_vel vx=+0.00 reverse=0% wz<=0.00 moved=0.00m/4s
+[INFO] [1796513999.011747149] [patrol_node]: [run 45] returning
+[INFO] [1796513999.012140789] [patrol_node]: Navigating to goal: -0.11591996861247844 -0.45097403244830137...
+[INFO] [1796514007.338045162] [patrol_node]: [run 45] docking
+[INFO] [1796514007.339522794] [patrol_node]: Docking...
+[INFO] [1796514024.588559342] [patrol_node]: Dock succeeded
+[INFO] [1796514024.592084715] [patrol_node]: [run 45] done
+[INFO] [1796514042.908293040] [patrol_node]: [run 46] starting
+[INFO] [1796514042.909285955] [patrol_node]: [run 46] health [start] scan=8.4Hz/0.0s odom=20.0Hz/0.0s dock_status=2.0Hz/0.5s rgb_info=28.2Hz/0.0s rgb=0.0Hz/43.9s tf[odom->base_link]=0.08s tf[map->odom]=-0.81s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.51MB/s tx=0.14MB/s load=1.50 cameras=off pose=(-0.00,0.14,72deg) moved=0.00m/4s
+[INFO] [1796514043.277079352] [patrol_node]: [run 46] dock check ok: dock pose confirmed (off by 0.00 m, 3.0°)
+[INFO] [1796514043.277417003] [patrol_node]: [run 46] starting (dock pose confirmed (off by 0.00 m, 3.0°))
+[INFO] [1796514043.277651796] [patrol_node]: Publishing Initial Pose
+[INFO] [1796514043.278104710] [patrol_node]: [run 46] starting (waiting for amcl to be active)
+[INFO] [1796514043.290119357] [patrol_node]: [run 46] starting (waiting for AMCL to have a pose)
+[INFO] [1796514043.291074329] [patrol_node]: [run 46] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796514043.291808876] [patrol_node]: [run 46] Nav2 is active
+[INFO] [1796514043.292470542] [patrol_node]: [run 46] undocking
+[INFO] [1796514043.292767976] [patrol_node]: Undocking...
+[INFO] [1796514049.055137490] [patrol_node]: Undock succeeded
+[INFO] [1796514049.288510221] [patrol_node]: [run 46] health [before-drive cp=17] scan=7.4Hz/0.0s odom=14.8Hz/0.0s dock_status=2.0Hz/0.7s rgb_info=18.8Hz/0.0s rgb=0.0Hz/50.1s tf[odom->base_link]=0.32s tf[map->odom]=-0.53s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.48MB/s tx=0.13MB/s load=1.46 cameras=off pose=(-0.02,0.01,-102deg) moved=0.01m/4s
+[INFO] [1796514049.291594350] [patrol_node]: [run 46] navigating checkpoint=17
+[INFO] [1796514049.293861312] [patrol_node]: Navigating to goal: 0.34 -0.657...
+[INFO] [1796514056.195079510] [patrol_node]: [run 46] observing checkpoint=17
+[INFO] [1796514057.285507960] [patrol_node]: [run 46] health [before-photo cp=17] scan=8.2Hz/0.0s odom=19.8Hz/0.0s dock_status=2.0Hz/0.9s rgb_info=27.4Hz/0.0s rgb=5.6Hz/0.0s tf[odom->base_link]=0.10s tf[map->odom]=-0.79s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.58MB/s tx=0.19MB/s load=1.46 cameras=on pose=(0.36,-0.71,-59deg) cmd_vel vx=+0.12 reverse=0% wz<=0.41 moved=0.57m/4s
+[INFO] [1796514061.143300426] [patrol_node]: [run 46] observing result=obstructed checkpoint=17
+[INFO] [1796514061.145986646] [patrol_node]: [run 46] health [after-photo cp=17] scan=6.6Hz/0.0s odom=11.0Hz/0.0s dock_status=2.0Hz/0.1s rgb_info=14.6Hz/0.0s rgb=14.0Hz/0.0s tf[odom->base_link]=0.12s tf[map->odom]=-0.80s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.32MB/s tx=0.14MB/s load=1.42 cameras=off pose=(0.36,-0.71,-59deg) cmd_vel vx=+0.00 reverse=0% wz<=0.27 moved=0.00m/4s
+[INFO] [1796514061.146876261] [patrol_node]: [run 46] health [before-return] scan=6.6Hz/0.0s odom=11.0Hz/0.0s dock_status=2.0Hz/0.1s rgb_info=14.6Hz/0.0s rgb=14.0Hz/0.0s tf[odom->base_link]=0.13s tf[map->odom]=-0.80s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.32MB/s tx=0.14MB/s load=1.42 cameras=off pose=(0.36,-0.71,-59deg) cmd_vel vx=+0.00 reverse=0% wz<=0.27 moved=0.00m/4s
+[INFO] [1796514061.147210045] [patrol_node]: [run 46] returning
+[INFO] [1796514061.147588324] [patrol_node]: Navigating to goal: -0.11591996861247844 -0.45097403244830137...
+[INFO] [1796514069.528486408] [patrol_node]: [run 46] docking
+[INFO] [1796514069.528686243] [patrol_node]: Docking...
+[INFO] [1796514087.002820998] [patrol_node]: Dock succeeded
+[INFO] [1796514087.003213935] [patrol_node]: [run 46] done
+[INFO] [1796514127.332258426] [patrol_node]: [run 47] starting
+[INFO] [1796514127.333382481] [patrol_node]: [run 47] health [start] scan=8.0Hz/0.0s odom=18.6Hz/0.0s dock_status=2.0Hz/0.8s rgb_info=25.6Hz/0.0s rgb=0.0Hz/66.2s tf[odom->base_link]=0.15s tf[map->odom]=-0.85s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.13MB/s load=1.53 cameras=off pose=(-0.04,0.15,72deg) moved=0.00m/4s
+[INFO] [1796514128.401450000] [patrol_node]: [run 47] dock check ok: dock pose confirmed (off by 0.01 m, 4.5°)
+[INFO] [1796514128.401786418] [patrol_node]: [run 47] starting (dock pose confirmed (off by 0.01 m, 4.5°))
+[INFO] [1796514128.402029035] [patrol_node]: Publishing Initial Pose
+[INFO] [1796514128.402454605] [patrol_node]: [run 47] starting (waiting for amcl to be active)
+[INFO] [1796514128.403978230] [patrol_node]: [run 47] starting (waiting for AMCL to have a pose)
+[INFO] [1796514128.419898888] [patrol_node]: [run 47] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796514128.420722906] [patrol_node]: [run 47] Nav2 is active
+[INFO] [1796514128.421113989] [patrol_node]: [run 47] undocking
+[INFO] [1796514128.421427543] [patrol_node]: Undocking...
+[INFO] [1796514134.088652564] [patrol_node]: Undock succeeded
+[INFO] [1796514134.089592074] [patrol_node]: [run 47] health [before-drive cp=17] scan=6.4Hz/0.1s odom=10.8Hz/0.0s dock_status=1.8Hz/0.6s rgb_info=14.0Hz/0.0s rgb=0.0Hz/73.0s tf[odom->base_link]=0.11s tf[map->odom]=-0.85s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.13MB/s load=1.49 cameras=off pose=(-0.06,-0.03,-107deg) moved=0.18m/4s
+[INFO] [1796514134.089846103] [patrol_node]: [run 47] navigating checkpoint=17
+[INFO] [1796514134.090101715] [patrol_node]: Navigating to goal: 0.34 -0.657...
+[INFO] [1796514144.333511938] [patrol_node]: [run 47] observing checkpoint=17
+[INFO] [1796514145.579359174] [patrol_node]: [run 47] health [before-photo cp=17] scan=7.4Hz/0.0s odom=14.8Hz/0.0s dock_status=2.0Hz/0.2s rgb_info=18.8Hz/0.0s rgb=4.8Hz/0.0s tf[odom->base_link]=0.39s tf[map->odom]=-0.46s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.58MB/s tx=0.18MB/s load=1.50 cameras=on pose=(0.43,-0.52,-59deg) cmd_vel vx=+0.09 reverse=0% wz<=0.53 moved=0.37m/4s
+[INFO] [1796514149.570386511] [patrol_node]: [run 47] observing result=clear checkpoint=17
+[INFO] [1796514149.572395660] [patrol_node]: [run 47] health [after-photo cp=17] scan=6.6Hz/0.1s odom=12.6Hz/0.0s dock_status=2.0Hz/0.1s rgb_info=15.4Hz/0.0s rgb=15.8Hz/0.0s tf[odom->base_link]=0.10s tf[map->odom]=-0.84s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.34MB/s tx=0.14MB/s load=1.54 cameras=off pose=(0.43,-0.52,-59deg) cmd_vel vx=+0.00 reverse=0% wz<=0.00 moved=0.01m/5s
+[INFO] [1796514149.573119845] [patrol_node]: [run 47] health [before-return] scan=6.6Hz/0.1s odom=12.6Hz/0.0s dock_status=2.0Hz/0.1s rgb_info=15.4Hz/0.0s rgb=15.8Hz/0.0s tf[odom->base_link]=0.10s tf[map->odom]=-0.84s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.34MB/s tx=0.14MB/s load=1.54 cameras=off pose=(0.43,-0.52,-59deg) cmd_vel vx=+0.00 reverse=0% wz<=0.00 moved=0.01m/5s
+[INFO] [1796514149.573394233] [patrol_node]: [run 47] returning
+[INFO] [1796514149.573683901] [patrol_node]: Navigating to goal: -0.11591996861247844 -0.45097403244830137...
+[INFO] [1796514156.925561109] [patrol_node]: [run 47] docking
+[INFO] [1796514156.925815579] [patrol_node]: Docking...
+[INFO] [1796514185.943415724] [patrol_node]: Dock succeeded
+[INFO] [1796514185.943747172] [patrol_node]: [run 47] done
+[INFO] [1796514264.238942443] [patrol_node]: [run 48] starting
+[INFO] [1796514264.239891598] [patrol_node]: [run 48] health [start] scan=8.0Hz/0.1s odom=18.2Hz/0.0s dock_status=2.0Hz/0.8s rgb_info=25.4Hz/0.0s rgb=0.0Hz/114.7s tf[odom->base_link]=0.17s tf[map->odom]=-0.83s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.14MB/s tx=0.23MB/s load=2.40 cameras=off pose=(0.02,0.12,73deg) moved=0.00m/4s
+[INFO] [1796514265.706572929] [patrol_node]: [run 48] dock check ok: dock pose confirmed (off by 0.02 m, 2.0°)
+[INFO] [1796514265.706979691] [patrol_node]: [run 48] starting (dock pose confirmed (off by 0.02 m, 2.0°))
+[INFO] [1796514265.707279878] [patrol_node]: Publishing Initial Pose
+[INFO] [1796514265.707836338] [patrol_node]: [run 48] starting (waiting for amcl to be active)
+[INFO] [1796514265.709413140] [patrol_node]: [run 48] starting (waiting for AMCL to have a pose)
+[INFO] [1796514265.812919751] [patrol_node]: [run 48] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796514265.813706013] [patrol_node]: [run 48] Nav2 is active
+[INFO] [1796514265.813992494] [patrol_node]: [run 48] undocking
+[INFO] [1796514265.814185064] [patrol_node]: Undocking...
+[INFO] [1796514271.493390012] [patrol_node]: Undock succeeded
+[INFO] [1796514271.494247130] [patrol_node]: [run 48] health [before-drive cp=17] scan=7.6Hz/0.0s odom=12.6Hz/0.0s dock_status=2.0Hz/0.2s rgb_info=14.8Hz/0.0s rgb=0.0Hz/121.9s tf[odom->base_link]=0.11s tf[map->odom]=-0.82s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.48MB/s tx=0.15MB/s load=2.90 cameras=off pose=(-0.05,-0.04,-102deg) moved=0.08m/4s
+[INFO] [1796514271.494495798] [patrol_node]: [run 48] navigating checkpoint=17
+[INFO] [1796514271.494766408] [patrol_node]: Navigating to goal: 0.34 -0.657...
+[INFO] [1796514278.952824054] [patrol_node]: [run 48] observing checkpoint=17
+[INFO] [1796514279.990075414] [patrol_node]: [run 48] health [before-photo cp=17] scan=8.0Hz/0.1s odom=15.8Hz/0.1s dock_status=2.0Hz/0.4s rgb_info=20.2Hz/0.1s rgb=4.2Hz/0.1s tf[odom->base_link]=0.16s tf[map->odom]=-0.69s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.66MB/s tx=0.17MB/s load=2.91 cameras=on pose=(0.43,-0.64,-60deg) cmd_vel vx=+0.13 reverse=0% wz<=0.51 moved=0.46m/4s
+[INFO] [1796514283.261079790] [patrol_node]: [run 48] observing result=clear checkpoint=17
+[INFO] [1796514283.263438244] [patrol_node]: [run 48] health [after-photo cp=17] scan=8.4Hz/0.0s odom=18.2Hz/0.1s dock_status=2.0Hz/0.8s rgb_info=22.6Hz/0.0s rgb=19.2Hz/0.0s tf[odom->base_link]=0.13s tf[map->odom]=-0.79s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.09MB/s tx=0.18MB/s load=2.75 cameras=off pose=(0.43,-0.64,-60deg) cmd_vel vx=+0.01 reverse=0% wz<=0.36 moved=0.01m/4s
+[INFO] [1796514283.264227621] [patrol_node]: [run 48] health [before-drive cp=18] scan=8.4Hz/0.0s odom=18.2Hz/0.1s dock_status=2.0Hz/0.8s rgb_info=22.6Hz/0.0s rgb=19.2Hz/0.0s tf[odom->base_link]=0.14s tf[map->odom]=-0.79s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.09MB/s tx=0.18MB/s load=2.75 cameras=off pose=(0.43,-0.64,-60deg) cmd_vel vx=+0.01 reverse=0% wz<=0.36 moved=0.01m/4s
+[INFO] [1796514283.264537817] [patrol_node]: [run 48] navigating checkpoint=18
+[INFO] [1796514283.264877871] [patrol_node]: Navigating to goal: 0.178 -0.798...
+[INFO] [1796514293.343167369] [patrol_node]: [run 48] health [driving 10s] scan=7.8Hz/0.2s odom=17.8Hz/0.2s dock_status=2.0Hz/1.0s rgb_info=22.6Hz/0.2s rgb=0.0Hz/10.1s tf[odom->base_link]=0.26s tf[map->odom]=-0.59s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.14MB/s load=2.96 cameras=off pose=(0.48,-0.70,80deg) cmd_vel vx=+0.00 reverse=0% wz<=0.13 moved=0.03m/4s
+[INFO] [1796514303.925320894] [patrol_node]: [run 48] health [driving 20s] scan=8.0Hz/0.1s odom=18.2Hz/0.1s dock_status=2.0Hz/0.9s rgb_info=25.4Hz/0.1s rgb=0.0Hz/20.1s tf[odom->base_link]=0.17s tf[map->odom]=-0.82s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.48MB/s tx=0.15MB/s load=2.66 cameras=off pose=(0.48,-0.63,-65deg) cmd_vel vx=+0.00 reverse=0% wz<=0.75 moved=0.03m/4s
+[INFO] [1796514313.487825400] [patrol_node]: [run 48] health [driving 30s] scan=8.0Hz/0.2s odom=19.8Hz/0.0s dock_status=2.0Hz/0.2s rgb_info=27.6Hz/0.0s rgb=0.0Hz/30.3s tf[odom->base_link]=0.17s tf[map->odom]=-0.78s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.87MB/s tx=0.24MB/s load=2.50 cameras=off pose=(0.46,-0.68,51deg) cmd_vel vx=+0.00 reverse=0% wz<=0.20 moved=0.02m/4s
+[INFO] [1796514323.677015860] [patrol_node]: [run 48] health [driving 40s] scan=8.0Hz/0.2s odom=15.6Hz/0.1s dock_status=2.0Hz/0.2s rgb_info=20.2Hz/0.1s rgb=0.0Hz/40.3s tf[odom->base_link]=0.25s tf[map->odom]=-0.71s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.29MB/s tx=0.23MB/s load=2.34 cameras=off pose=(0.44,-0.72,-83deg) cmd_vel vx=+0.01 reverse=0% wz<=0.49 moved=0.01m/4s
+[INFO] [1796514333.587745942] [patrol_node]: [run 48] health [driving 50s] scan=8.0Hz/0.0s odom=16.8Hz/0.0s dock_status=2.0Hz/0.2s rgb_info=23.2Hz/0.0s rgb=0.0Hz/50.4s tf[odom->base_link]=0.10s tf[map->odom]=-0.77s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.13MB/s tx=0.15MB/s load=2.06 cameras=off pose=(0.43,-0.68,114deg) cmd_vel vx=+0.01 reverse=0% wz<=0.23 moved=0.02m/4s
+[WARN] [1796514343.609696165] [patrol_node]: [run 48] health [driving 60s] scan=7.6Hz/0.0s odom=16.0Hz/0.0s dock_status=2.0Hz/0.0s rgb_info=21.6Hz/0.0s rgb=0.0Hz/60.4s tf[odom->base_link]=1.28s tf[map->odom]=0.38s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.48MB/s tx=0.13MB/s load=1.82 cameras=off pose=(0.47,-0.74,-67deg) cmd_vel vx=+0.02 reverse=0% wz<=0.55 moved=0.11m/5s | PROBLEMS: tf odom->base_link: latest is 1.28 s old
+[INFO] [1796514353.684815138] [patrol_node]: [run 48] health [driving 70s] scan=8.2Hz/0.0s odom=18.8Hz/0.0s dock_status=2.0Hz/0.3s rgb_info=26.6Hz/0.0s rgb=0.0Hz/70.4s tf[odom->base_link]=0.11s tf[map->odom]=-0.80s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.48MB/s tx=0.13MB/s load=2.22 cameras=off pose=(0.48,-0.75,-29deg) cmd_vel vx=+0.00 reverse=0% wz<=0.34 moved=0.00m/4s
+[INFO] [1796514363.724836701] [patrol_node]: [run 48] health [driving 80s] scan=7.6Hz/0.0s odom=12.6Hz/0.0s dock_status=2.4Hz/0.3s rgb_info=15.2Hz/0.0s rgb=0.0Hz/80.5s tf[odom->base_link]=0.10s tf[map->odom]=-0.86s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.50MB/s tx=0.17MB/s load=2.03 cameras=off pose=(0.48,-0.72,-21deg) cmd_vel vx=+0.00 reverse=0% wz<=0.37 moved=0.01m/4s
+[INFO] [1796514373.768003898] [patrol_node]: [run 48] health [driving 90s] scan=8.0Hz/0.1s odom=19.4Hz/0.1s dock_status=2.0Hz/0.4s rgb_info=27.2Hz/0.1s rgb=0.0Hz/90.5s tf[odom->base_link]=0.32s tf[map->odom]=-0.58s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.21MB/s tx=0.25MB/s load=2.10 cameras=off pose=(0.46,-0.82,-26deg) cmd_vel vx=+0.01 reverse=0% wz<=0.41 moved=0.07m/4s
+[INFO] [1796514383.843503837] [patrol_node]: [run 48] health [driving 101s] scan=7.4Hz/0.1s odom=13.8Hz/0.1s dock_status=2.0Hz/0.3s rgb_info=18.6Hz/0.0s rgb=0.0Hz/100.6s tf[odom->base_link]=0.17s tf[map->odom]=-0.74s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.42MB/s tx=0.28MB/s load=2.48 cameras=off pose=(0.48,-0.76,75deg) cmd_vel vx=+0.01 reverse=0% wz<=0.65 moved=0.00m/4s
+[INFO] [1796514393.922083733] [patrol_node]: [run 48] health [driving 111s] scan=7.8Hz/0.0s odom=19.8Hz/0.0s dock_status=2.0Hz/0.5s rgb_info=24.8Hz/0.0s rgb=0.0Hz/110.7s tf[odom->base_link]=0.29s tf[map->odom]=-0.66s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.30MB/s tx=0.26MB/s load=2.25 cameras=off pose=(0.46,-0.86,-2deg) cmd_vel vx=+0.02 reverse=0% wz<=1.00 moved=0.12m/4s
+[WARN] [1796514403.321315550] [patrol_node]: navigation timed out after 120.0 s
+[INFO] [1796514403.322045181] [patrol_node]: [run 48] health [nav-timeout] scan=6.8Hz/0.1s odom=13.4Hz/0.0s dock_status=1.8Hz/0.9s rgb_info=17.2Hz/0.0s rgb=0.0Hz/120.1s tf[odom->base_link]=0.09s tf[map->odom]=-0.88s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.48MB/s tx=0.15MB/s load=2.29 cameras=off pose=(0.44,-0.91,-64deg) cmd_vel vx=+0.00 reverse=0% wz<=0.54 moved=0.03m/4s
+[INFO] [1796514403.322218434] [patrol_node]: Canceling current task.
+[INFO] [1796514403.323137218] [patrol_node]: [run 48] navigating result=unreachable checkpoint=18 (could not reach the viewing pose)
+[INFO] [1796514403.351678849] [patrol_node]: [run 48] health [before-return] scan=6.8Hz/0.1s odom=13.4Hz/0.0s dock_status=1.8Hz/0.9s rgb_info=17.2Hz/0.0s rgb=0.0Hz/120.1s tf[odom->base_link]=0.09s tf[map->odom]=-0.87s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.48MB/s tx=0.15MB/s load=2.29 cameras=off pose=(0.44,-0.91,-64deg) cmd_vel vx=+0.00 reverse=0% wz<=0.54 moved=0.03m/4s
+[INFO] [1796514403.351980479] [patrol_node]: [run 48] returning
+[INFO] [1796514403.388856673] [patrol_node]: Navigating to goal: -0.11591996861247844 -0.45097403244830137...
+[INFO] [1796514411.693371432] [patrol_node]: [run 48] docking
+[INFO] [1796514411.695025688] [patrol_node]: Docking...
+[INFO] [1796514471.799847386] [patrol_node]: Goal with failed with status code: 4
+[INFO] [1796514471.800236914] [patrol_node]: [run 48] done (returned but docking did not succeed)
+[INFO] [1796514520.286411023] [patrol_node]: [run 49] starting
+[INFO] [1796514520.287278657] [patrol_node]: [run 49] health [start] scan=8.0Hz/0.1s odom=14.6Hz/0.0s dock_status=2.0Hz/0.9s rgb_info=17.6Hz/0.0s rgb=0.0Hz/237.1s tf[odom->base_link]=0.10s tf[map->odom]=-0.82s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.48MB/s tx=0.14MB/s load=2.17 cameras=off pose=(0.06,-0.16,67deg) moved=0.00m/4s
+[INFO] [1796514520.449080595] [patrol_node]: [run 49] dock check corrected: the marked dock is 0.02 m and 8.0° from where the robot really is; using the measured pose for this run
+[INFO] [1796514520.449446637] [patrol_node]: [run 49] starting (the marked dock is 0.02 m and 8.0° from where the robot really is; using the measured pose for this run)
+[INFO] [1796514520.449690685] [patrol_node]: Publishing Initial Pose
+[INFO] [1796514520.450114869] [patrol_node]: [run 49] starting (waiting for amcl to be active)
+[INFO] [1796514520.453141394] [patrol_node]: [run 49] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796514520.454648616] [patrol_node]: [run 49] Nav2 is active
+[INFO] [1796514520.454898495] [patrol_node]: [run 49] undocking
+[INFO] [1796514520.455061367] [patrol_node]: Undocking...
+[INFO] [1796514526.187499613] [patrol_node]: Undock succeeded
+[INFO] [1796514526.395037727] [patrol_node]: [run 49] health [before-drive cp=18] scan=8.4Hz/0.0s odom=16.2Hz/0.0s dock_status=2.0Hz/0.5s rgb_info=20.4Hz/0.0s rgb=0.0Hz/243.0s tf[odom->base_link]=0.45s tf[map->odom]=-0.41s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.09MB/s tx=0.18MB/s load=1.99 cameras=off pose=(-0.05,-0.02,-109deg) moved=0.03m/4s
+[INFO] [1796514526.398037731] [patrol_node]: [run 49] navigating checkpoint=18
+[INFO] [1796514526.400459417] [patrol_node]: Navigating to goal: 0.178 -0.798...
+[INFO] [1796514533.630634912] [patrol_node]: [run 49] observing checkpoint=18
+[INFO] [1796514534.846041388] [patrol_node]: [run 49] health [before-photo cp=18] scan=7.8Hz/0.0s odom=14.6Hz/0.2s dock_status=2.0Hz/0.3s rgb_info=19.8Hz/0.2s rgb=5.8Hz/0.2s tf[odom->base_link]=0.31s tf[map->odom]=-0.63s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.15MB/s load=2.15 cameras=on pose=(0.07,-0.73,-46deg) cmd_vel vx=+0.13 reverse=0% wz<=0.37 moved=0.54m/3s
+[INFO] [1796514538.120674077] [patrol_node]: [run 49] observing result=clear checkpoint=18
+[WARN] [1796514538.124161095] [patrol_node]: [run 49] health [after-photo cp=18] scan=7.8Hz/0.0s odom=17.6Hz/0.0s dock_status=2.0Hz/0.7s rgb_info=23.8Hz/0.0s rgb=21.8Hz/0.0s tf[odom->base_link]=0.24s tf[map->odom]=-0.73s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.59MB/s tx=0.19MB/s load=2.06 cameras=off pose=(0.07,-0.73,-46deg) cmd_vel vx=+0.08 reverse=0% wz<=0.33 moved=0.07m/4s | PROBLEMS: commanded vx +0.08 m/s but moved 0.07 m in 4 s
+[WARN] [1796514538.125173587] [patrol_node]: [run 49] health [before-drive cp=19] scan=7.8Hz/0.0s odom=17.6Hz/0.0s dock_status=2.0Hz/0.7s rgb_info=23.8Hz/0.0s rgb=21.8Hz/0.0s tf[odom->base_link]=0.24s tf[map->odom]=-0.72s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.59MB/s tx=0.19MB/s load=2.06 cameras=off pose=(0.07,-0.73,-46deg) cmd_vel vx=+0.08 reverse=0% wz<=0.33 moved=0.07m/4s | PROBLEMS: commanded vx +0.08 m/s but moved 0.07 m in 4 s
+[INFO] [1796514538.125552905] [patrol_node]: [run 49] navigating checkpoint=19
+[INFO] [1796514538.125938875] [patrol_node]: Navigating to goal: -0.4 -1.195...
+[INFO] [1796514546.393602810] [patrol_node]: [run 49] observing checkpoint=19
+[INFO] [1796514547.592335141] [patrol_node]: [run 49] health [before-photo cp=19] scan=7.8Hz/0.0s odom=19.0Hz/0.0s dock_status=2.0Hz/0.2s rgb_info=26.8Hz/0.0s rgb=5.6Hz/0.0s tf[odom->base_link]=0.26s tf[map->odom]=-0.63s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.52MB/s tx=0.17MB/s load=1.90 cameras=on pose=(-0.52,-1.07,-143deg) cmd_vel vx=+0.08 reverse=0% wz<=0.38 moved=0.45m/4s
+[INFO] [1796514551.892693687] [patrol_node]: [run 49] observing result=clear checkpoint=19
+[INFO] [1796514551.909116223] [patrol_node]: [run 49] health [after-photo cp=19] scan=7.0Hz/0.1s odom=12.4Hz/0.0s dock_status=2.0Hz/0.2s rgb_info=15.6Hz/0.0s rgb=15.6Hz/0.0s tf[odom->base_link]=0.11s tf[map->odom]=-0.82s tf[base_link->rplidar_link]=0.00s wlo1 rx=2.58MB/s tx=0.21MB/s load=1.98 cameras=off pose=(-0.52,-1.06,-143deg) cmd_vel vx=+0.00 reverse=0% wz<=0.00 moved=0.01m/4s
+[INFO] [1796514551.909918552] [patrol_node]: [run 49] health [before-return] scan=7.2Hz/0.0s odom=12.4Hz/0.0s dock_status=2.0Hz/0.2s rgb_info=15.6Hz/0.0s rgb=15.6Hz/0.0s tf[odom->base_link]=0.13s tf[map->odom]=-0.80s tf[base_link->rplidar_link]=0.00s wlo1 rx=2.58MB/s tx=0.21MB/s load=1.98 cameras=off pose=(-0.52,-1.06,-143deg) cmd_vel vx=+0.00 reverse=0% wz<=0.00 moved=0.01m/4s
+[INFO] [1796514551.910204500] [patrol_node]: [run 49] returning
+[INFO] [1796514551.910503273] [patrol_node]: Navigating to goal: -0.21567311710876708 -0.4255491271191113...
+[INFO] [1796514561.686234107] [patrol_node]: [run 49] docking
+[INFO] [1796514561.686415826] [patrol_node]: Docking...
+[INFO] [1796514585.764445295] [patrol_node]: Dock succeeded
+[INFO] [1796514585.764818420] [patrol_node]: [run 49] done
+[INFO] [1796514678.965265690] [patrol_node]: [run 50] starting
+[INFO] [1796514678.966158531] [patrol_node]: [run 50] health [start] scan=8.0Hz/0.1s odom=17.4Hz/0.0s dock_status=2.0Hz/0.3s rgb_info=23.0Hz/0.0s rgb=0.0Hz/127.1s tf[odom->base_link]=0.14s tf[map->odom]=-0.79s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.52MB/s tx=0.15MB/s load=2.06 cameras=off pose=(-0.01,0.10,76deg) moved=0.00m/4s
+[INFO] [1796514679.541768471] [patrol_node]: [run 50] dock check ok: dock pose confirmed (off by 0.01 m, 1.0°)
+[INFO] [1796514679.542177545] [patrol_node]: [run 50] starting (dock pose confirmed (off by 0.01 m, 1.0°))
+[INFO] [1796514679.542440710] [patrol_node]: Publishing Initial Pose
+[INFO] [1796514679.542928575] [patrol_node]: [run 50] starting (waiting for amcl to be active)
+[INFO] [1796514679.544422788] [patrol_node]: [run 50] starting (waiting for AMCL to have a pose)
+[INFO] [1796514680.289045899] [patrol_node]: [run 50] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796514680.291430589] [patrol_node]: [run 50] Nav2 is active
+[INFO] [1796514680.291690747] [patrol_node]: [run 50] undocking
+[INFO] [1796514680.291863609] [patrol_node]: Undocking...
+[INFO] [1796514686.164312898] [patrol_node]: Undock succeeded
+[INFO] [1796514686.165870613] [patrol_node]: [run 50] health [before-drive cp=20] scan=8.0Hz/0.0s odom=18.4Hz/0.0s dock_status=2.0Hz/0.5s rgb_info=25.8Hz/0.0s rgb=0.0Hz/134.3s tf[odom->base_link]=0.14s tf[map->odom]=-0.85s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.65MB/s tx=0.23MB/s load=2.22 cameras=off pose=(-0.00,-0.00,-98deg) moved=0.01m/4s
+[INFO] [1796514686.166277352] [patrol_node]: [run 50] navigating checkpoint=20
+[INFO] [1796514686.166568180] [patrol_node]: Navigating to goal: 0.769 -0.577...
+[INFO] [1796514694.272502790] [patrol_node]: [run 50] observing checkpoint=20
+[INFO] [1796514695.490479635] [patrol_node]: [run 50] health [before-photo cp=20] scan=7.8Hz/0.3s odom=17.2Hz/0.3s dock_status=1.6Hz/1.1s rgb_info=23.4Hz/0.3s rgb=5.2Hz/0.3s tf[odom->base_link]=0.40s tf[map->odom]=-0.52s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.32MB/s tx=0.25MB/s load=2.40 cameras=on pose=(0.83,-0.51,-45deg) cmd_vel vx=+0.13 reverse=0% wz<=0.30 moved=0.63m/4s
+[INFO] [1796514699.959742657] [patrol_node]: [run 50] observing result=obstructed checkpoint=20
+[INFO] [1796514699.962459874] [patrol_node]: [run 50] health [after-photo cp=20] scan=7.4Hz/0.1s odom=10.4Hz/0.0s dock_status=2.0Hz/0.5s rgb_info=12.6Hz/0.0s rgb=12.6Hz/0.0s tf[odom->base_link]=0.13s tf[map->odom]=-0.80s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.33MB/s tx=0.16MB/s load=2.29 cameras=off pose=(0.83,-0.51,-45deg) cmd_vel vx=+0.00 reverse=0% wz<=0.00 moved=0.00m/4s
+[INFO] [1796514699.963532649] [patrol_node]: [run 50] health [before-drive cp=21] scan=7.4Hz/0.1s odom=10.4Hz/0.0s dock_status=2.0Hz/0.5s rgb_info=12.6Hz/0.0s rgb=12.6Hz/0.0s tf[odom->base_link]=0.13s tf[map->odom]=-0.80s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.33MB/s tx=0.16MB/s load=2.29 cameras=off pose=(0.83,-0.51,-45deg) cmd_vel vx=+0.00 reverse=0% wz<=0.00 moved=0.00m/4s
+[INFO] [1796514699.963941583] [patrol_node]: [run 50] navigating checkpoint=21
+[INFO] [1796514699.964395343] [patrol_node]: Navigating to goal: 0.255 -1.589...
+[WARN] [1796514710.573261577] [patrol_node]: [run 50] health [driving 10s] scan=7.0Hz/0.7s odom=16.4Hz/0.6s dock_status=2.0Hz/0.7s rgb_info=22.2Hz/0.6s rgb=0.0Hz/10.3s tf[odom->base_link]=0.75s tf[map->odom]=-0.22s tf[base_link->rplidar_link]=0.00s wlo1 rx=2.13MB/s tx=0.26MB/s load=2.09 cameras=off pose=(0.21,-1.63,-149deg) cmd_vel vx=+0.15 reverse=0% wz<=0.30 moved=0.63m/3s | PROBLEMS: tf odom->base_link: latest is 0.75 s old
+[INFO] [1796514710.599111928] [patrol_node]: [run 50] observing checkpoint=21
+[INFO] [1796514711.609425857] [patrol_node]: [run 50] health [before-photo cp=21] scan=8.0Hz/0.0s odom=16.8Hz/0.0s dock_status=2.0Hz/0.3s rgb_info=21.8Hz/0.0s rgb=5.2Hz/0.0s tf[odom->base_link]=0.13s tf[map->odom]=-0.78s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.27MB/s tx=0.23MB/s load=2.00 cameras=on pose=(0.22,-1.63,-154deg) cmd_vel vx=+0.08 reverse=0% wz<=0.31 moved=0.34m/4s
+[INFO] [1796514714.799615541] [patrol_node]: [run 50] observing result=obstructed checkpoint=21
+[INFO] [1796514714.802300315] [patrol_node]: [run 50] health [after-photo cp=21] scan=8.4Hz/0.1s odom=14.2Hz/0.0s dock_status=2.0Hz/0.4s rgb_info=17.8Hz/0.0s rgb=15.6Hz/0.0s tf[odom->base_link]=0.17s tf[map->odom]=-0.72s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.22MB/s tx=0.18MB/s load=2.00 cameras=off pose=(0.22,-1.63,-154deg) cmd_vel vx=+0.00 reverse=0% wz<=0.31 moved=0.01m/4s
+[INFO] [1796514714.803060892] [patrol_node]: [run 50] health [before-return] scan=8.4Hz/0.1s odom=14.2Hz/0.0s dock_status=2.0Hz/0.4s rgb_info=17.8Hz/0.0s rgb=15.6Hz/0.0s tf[odom->base_link]=0.17s tf[map->odom]=-0.72s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.22MB/s tx=0.18MB/s load=2.00 cameras=off pose=(0.22,-1.63,-154deg) cmd_vel vx=+0.00 reverse=0% wz<=0.31 moved=0.01m/4s
+[INFO] [1796514714.803341009] [patrol_node]: [run 50] returning
+[INFO] [1796514714.803652085] [patrol_node]: Navigating to goal: -0.11591996861247844 -0.45097403244830137...
+[INFO] [1796514724.874314280] [patrol_node]: [run 50] health [driving 10s] scan=8.2Hz/0.1s odom=20.2Hz/0.1s dock_status=2.0Hz/0.4s rgb_info=25.2Hz/0.1s rgb=0.0Hz/10.1s tf[odom->base_link]=0.18s tf[map->odom]=-0.79s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.13MB/s load=2.07 cameras=off pose=(0.04,-0.63,130deg) cmd_vel vx=+0.18 reverse=0% wz<=0.48 moved=0.64m/4s
+[INFO] [1796514728.388678542] [patrol_node]: [run 50] docking
+[INFO] [1796514728.388854759] [patrol_node]: Docking...
+[INFO] [1796514743.840325619] [patrol_node]: Dock succeeded
+[INFO] [1796514743.840641344] [patrol_node]: [run 50] done
+[INFO] [1796514988.681625936] [patrol_node]: [run 51] starting
+[INFO] [1796514988.682562248] [patrol_node]: [run 51] health [start] scan=6.6Hz/0.0s odom=11.8Hz/0.0s dock_status=2.0Hz/0.2s rgb_info=13.4Hz/0.0s rgb=0.0Hz/273.9s tf[odom->base_link]=0.10s tf[map->odom]=-0.84s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.47MB/s tx=0.13MB/s load=3.49 cameras=off pose=(-0.01,0.07,78deg) moved=0.00m/5s
+[INFO] [1796514989.066353986] [patrol_node]: [run 51] dock check ok: dock pose confirmed (off by 0.01 m, 2.0°)
+[INFO] [1796514989.066813506] [patrol_node]: [run 51] starting (dock pose confirmed (off by 0.01 m, 2.0°))
+[INFO] [1796514989.067129110] [patrol_node]: Publishing Initial Pose
+[INFO] [1796514989.071223176] [patrol_node]: [run 51] starting (waiting for amcl to be active)
+[INFO] [1796514989.074043775] [patrol_node]: [run 51] starting (waiting for AMCL to have a pose)
+[INFO] [1796514989.087853317] [patrol_node]: [run 51] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796514989.090786892] [patrol_node]: [run 51] Nav2 is active
+[INFO] [1796514989.091170296] [patrol_node]: [run 51] undocking
+[INFO] [1796514989.091383905] [patrol_node]: Undocking...
+[INFO] [1796514995.158757684] [patrol_node]: Undock succeeded
+[INFO] [1796514995.159934847] [patrol_node]: [run 51] health [before-drive cp=20] scan=8.2Hz/0.0s odom=15.8Hz/0.0s dock_status=2.0Hz/0.7s rgb_info=20.0Hz/0.0s rgb=0.0Hz/280.4s tf[odom->base_link]=0.13s tf[map->odom]=-0.73s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.12MB/s load=3.29 cameras=off pose=(0.00,-0.02,-101deg) moved=0.02m/4s
+[INFO] [1796514995.160197240] [patrol_node]: [run 51] navigating checkpoint=20
+[INFO] [1796514995.160456406] [patrol_node]: Navigating to goal: 0.769 -0.577...
+[INFO] [1796515003.163435047] [patrol_node]: [run 51] observing checkpoint=20
+[WARN] [1796515004.739081760] [patrol_node]: [run 51] health [before-photo cp=20] scan=7.4Hz/0.7s odom=14.8Hz/0.7s dock_status=1.6Hz/0.9s rgb_info=19.0Hz/0.7s rgb=3.2Hz/0.7s tf[odom->base_link]=0.86s tf[map->odom]=-0.06s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.57MB/s tx=0.15MB/s load=3.01 cameras=on pose=(0.69,-0.36,-51deg) cmd_vel vx=+0.09 reverse=0% wz<=0.39 moved=0.43m/4s | PROBLEMS: tf odom->base_link: latest is 0.86 s old
+[INFO] [1796515008.194465231] [patrol_node]: [run 51] observing result=obstructed checkpoint=20
+[INFO] [1796515008.199195415] [patrol_node]: [run 51] health [after-photo cp=20] scan=7.8Hz/0.1s odom=16.2Hz/0.0s dock_status=2.0Hz/0.8s rgb_info=21.4Hz/0.0s rgb=21.8Hz/0.0s tf[odom->base_link]=0.12s tf[map->odom]=-0.81s tf[base_link->rplidar_link]=0.00s wlo1 rx=2.16MB/s tx=0.25MB/s load=2.93 cameras=off pose=(0.69,-0.36,-51deg) cmd_vel vx=+0.03 reverse=0% wz<=0.27 moved=0.01m/4s
+[INFO] [1796515008.200104825] [patrol_node]: [run 51] health [before-drive cp=21] scan=7.8Hz/0.1s odom=16.2Hz/0.0s dock_status=2.0Hz/0.8s rgb_info=21.2Hz/0.0s rgb=21.8Hz/0.0s tf[odom->base_link]=0.13s tf[map->odom]=-0.81s tf[base_link->rplidar_link]=0.00s wlo1 rx=2.16MB/s tx=0.25MB/s load=2.93 cameras=off pose=(0.69,-0.36,-51deg) cmd_vel vx=+0.03 reverse=0% wz<=0.27 moved=0.01m/4s
+[INFO] [1796515008.200432132] [patrol_node]: [run 51] navigating checkpoint=21
+[INFO] [1796515008.200754729] [patrol_node]: Navigating to goal: 0.255 -1.589...
+[INFO] [1796515018.168612383] [patrol_node]: [run 51] observing checkpoint=21
+[INFO] [1796515019.323645754] [patrol_node]: [run 51] health [before-photo cp=21] scan=8.0Hz/0.1s odom=19.0Hz/0.1s dock_status=2.0Hz/0.8s rgb_info=25.6Hz/0.0s rgb=5.8Hz/0.0s tf[odom->base_link]=0.15s tf[map->odom]=-0.82s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.63MB/s tx=0.18MB/s load=3.58 cameras=on pose=(0.09,-1.57,-161deg) cmd_vel vx=+0.13 reverse=0% wz<=0.25 moved=0.62m/4s
+[INFO] [1796515022.930340843] [patrol_node]: [run 51] observing result=obstructed checkpoint=21
+[INFO] [1796515022.932989573] [patrol_node]: [run 51] health [after-photo cp=21] scan=7.8Hz/0.0s odom=12.8Hz/0.0s dock_status=2.0Hz/0.5s rgb_info=17.0Hz/0.0s rgb=15.4Hz/0.0s tf[odom->base_link]=0.16s tf[map->odom]=-0.81s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.34MB/s tx=0.17MB/s load=3.37 cameras=off pose=(0.11,-1.57,-160deg) cmd_vel vx=+0.00 reverse=0% wz<=0.25 moved=0.02m/4s
+[INFO] [1796515022.934106360] [patrol_node]: [run 51] health [before-return] scan=7.8Hz/0.0s odom=12.8Hz/0.0s dock_status=2.0Hz/0.5s rgb_info=17.0Hz/0.0s rgb=15.4Hz/0.0s tf[odom->base_link]=0.16s tf[map->odom]=-0.81s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.34MB/s tx=0.17MB/s load=3.37 cameras=off pose=(0.11,-1.57,-160deg) cmd_vel vx=+0.00 reverse=0% wz<=0.25 moved=0.02m/4s
+[INFO] [1796515022.934518198] [patrol_node]: [run 51] returning
+[INFO] [1796515022.934952189] [patrol_node]: Navigating to goal: -0.11591996861247844 -0.45097403244830137...
+[INFO] [1796515032.993936797] [patrol_node]: [run 51] health [driving 10s] scan=8.2Hz/0.0s odom=18.4Hz/0.0s dock_status=2.0Hz/0.6s rgb_info=24.6Hz/0.1s rgb=0.0Hz/10.1s tf[odom->base_link]=0.21s tf[map->odom]=-0.62s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.53MB/s tx=0.17MB/s load=3.09 cameras=off pose=(0.08,-0.62,96deg) cmd_vel vx=+0.16 reverse=0% wz<=0.39 moved=0.62m/4s
+[INFO] [1796515035.049851380] [patrol_node]: [run 51] docking
+[INFO] [1796515035.050094495] [patrol_node]: Docking...
+[INFO] [1796515063.185132449] [patrol_node]: Dock succeeded
+[INFO] [1796515063.189046019] [patrol_node]: [run 51] done
+[INFO] [1796515139.427671608] [patrol_node]: [run 52] starting
+[INFO] [1796515139.430318964] [patrol_node]: [run 52] health [start] scan=8.0Hz/0.0s odom=18.0Hz/0.0s dock_status=2.0Hz/0.0s rgb_info=26.0Hz/0.0s rgb=0.0Hz/116.5s tf[odom->base_link]=0.15s tf[map->odom]=-0.78s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.14MB/s load=2.26 cameras=off pose=(0.01,0.14,77deg) moved=0.00m/4s
+[INFO] [1796515140.078250555] [patrol_node]: [run 52] dock check ok: dock pose confirmed (off by 0.01 m, 0.5°)
+[INFO] [1796515140.078610113] [patrol_node]: [run 52] starting (dock pose confirmed (off by 0.01 m, 0.5°))
+[INFO] [1796515140.078863318] [patrol_node]: Publishing Initial Pose
+[INFO] [1796515140.079403632] [patrol_node]: [run 52] starting (waiting for amcl to be active)
+[INFO] [1796515140.081048950] [patrol_node]: [run 52] starting (waiting for AMCL to have a pose)
+[INFO] [1796515140.118955548] [patrol_node]: [run 52] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796515140.119555556] [patrol_node]: [run 52] Nav2 is active
+[INFO] [1796515140.119792329] [patrol_node]: [run 52] undocking
+[INFO] [1796515140.119948978] [patrol_node]: Undocking...
+[INFO] [1796515145.795243374] [patrol_node]: Undock succeeded
+[INFO] [1796515145.796035771] [patrol_node]: [run 52] health [before-drive cp=20] scan=8.2Hz/0.0s odom=19.2Hz/0.0s dock_status=2.0Hz/0.4s rgb_info=27.2Hz/0.0s rgb=0.0Hz/122.9s tf[odom->base_link]=0.12s tf[map->odom]=-0.78s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.24MB/s tx=0.23MB/s load=2.24 cameras=off pose=(-0.07,-0.02,-100deg) moved=0.06m/4s
+[INFO] [1796515145.796312280] [patrol_node]: [run 52] navigating checkpoint=20
+[INFO] [1796515145.796581625] [patrol_node]: Navigating to goal: 0.769 -0.577...
+[INFO] [1796515155.189593454] [patrol_node]: [run 52] observing checkpoint=20
+[INFO] [1796515156.226721212] [patrol_node]: [run 52] health [before-photo cp=20] scan=8.2Hz/0.0s odom=20.2Hz/0.0s dock_status=2.0Hz/0.8s rgb_info=29.8Hz/0.0s rgb=5.6Hz/0.0s tf[odom->base_link]=0.15s tf[map->odom]=-0.84s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.69MB/s tx=0.26MB/s load=2.20 cameras=on pose=(0.88,-0.55,-48deg) cmd_vel vx=+0.14 reverse=0% wz<=0.30 moved=0.66m/4s
+[INFO] [1796515160.152715932] [patrol_node]: [run 52] observing result=obstructed checkpoint=20
+[INFO] [1796515160.155963676] [patrol_node]: [run 52] health [after-photo cp=20] scan=8.0Hz/0.1s odom=18.8Hz/0.1s dock_status=2.0Hz/0.6s rgb_info=25.0Hz/0.0s rgb=23.6Hz/0.0s tf[odom->base_link]=0.17s tf[map->odom]=-0.78s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.34MB/s tx=0.13MB/s load=2.02 cameras=off pose=(0.88,-0.55,-48deg) cmd_vel vx=+0.00 reverse=0% wz<=0.12 moved=0.01m/4s
+[INFO] [1796515160.156786851] [patrol_node]: [run 52] health [before-drive cp=21] scan=8.0Hz/0.1s odom=18.8Hz/0.1s dock_status=2.0Hz/0.6s rgb_info=25.0Hz/0.0s rgb=23.6Hz/0.0s tf[odom->base_link]=0.17s tf[map->odom]=-0.78s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.34MB/s tx=0.13MB/s load=2.02 cameras=off pose=(0.88,-0.55,-48deg) cmd_vel vx=+0.00 reverse=0% wz<=0.12 moved=0.01m/4s
+[INFO] [1796515160.157128414] [patrol_node]: [run 52] navigating checkpoint=21
+[INFO] [1796515160.157481450] [patrol_node]: Navigating to goal: 0.255 -1.589...
+[INFO] [1796515170.191323664] [patrol_node]: [run 52] health [driving 10s] scan=8.0Hz/0.0s odom=19.2Hz/0.0s dock_status=2.0Hz/0.8s rgb_info=26.0Hz/0.0s rgb=0.0Hz/10.1s tf[odom->base_link]=0.11s tf[map->odom]=-0.87s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.33MB/s tx=0.22MB/s load=2.09 cameras=off pose=(0.20,-1.61,-141deg) cmd_vel vx=+0.17 reverse=0% wz<=0.27 moved=0.82m/4s
+[INFO] [1796515170.910208255] [patrol_node]: [run 52] observing checkpoint=21
+[INFO] [1796515171.989935882] [patrol_node]: [run 52] health [before-photo cp=21] scan=7.8Hz/0.2s odom=19.0Hz/0.2s dock_status=2.0Hz/0.6s rgb_info=26.6Hz/0.2s rgb=4.8Hz/0.2s tf[odom->base_link]=0.35s tf[map->odom]=-0.57s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.63MB/s tx=0.21MB/s load=2.00 cameras=on pose=(0.21,-1.59,-155deg) cmd_vel vx=+0.09 reverse=0% wz<=0.27 moved=0.30m/4s
+[INFO] [1796515176.523856662] [patrol_node]: [run 52] observing result=obstructed checkpoint=21
+[INFO] [1796515176.527095499] [patrol_node]: [run 52] health [after-photo cp=21] scan=7.8Hz/0.0s odom=15.2Hz/0.0s dock_status=2.0Hz/0.1s rgb_info=19.4Hz/0.0s rgb=19.4Hz/0.0s tf[odom->base_link]=0.14s tf[map->odom]=-0.77s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.27MB/s tx=0.15MB/s load=1.92 cameras=off pose=(0.21,-1.59,-155deg) cmd_vel vx=+0.00 reverse=0% wz<=0.00 moved=0.01m/5s
+[INFO] [1796515176.528012303] [patrol_node]: [run 52] health [before-return] scan=7.8Hz/0.0s odom=15.2Hz/0.0s dock_status=2.0Hz/0.1s rgb_info=19.4Hz/0.0s rgb=19.4Hz/0.0s tf[odom->base_link]=0.14s tf[map->odom]=-0.77s tf[base_link->rplidar_link]=0.00s wlo1 rx=1.27MB/s tx=0.15MB/s load=1.92 cameras=off pose=(0.21,-1.59,-155deg) cmd_vel vx=+0.00 reverse=0% wz<=0.00 moved=0.01m/5s
+[INFO] [1796515176.528394093] [patrol_node]: [run 52] returning
+[INFO] [1796515176.528804929] [patrol_node]: Navigating to goal: -0.11591996861247844 -0.45097403244830137...
+[INFO] [1796515186.579562077] [patrol_node]: [run 52] health [driving 10s] scan=8.2Hz/0.0s odom=19.8Hz/0.0s dock_status=2.0Hz/0.2s rgb_info=29.8Hz/0.0s rgb=0.0Hz/10.1s tf[odom->base_link]=0.26s tf[map->odom]=-0.59s tf[base_link->rplidar_link]=0.00s wlo1 rx=0.49MB/s tx=0.15MB/s load=1.94 cameras=off pose=(0.16,-0.94,111deg) cmd_vel vx=+0.13 reverse=0% wz<=0.56 moved=0.49m/4s
+[INFO] [1796515190.561720891] [patrol_node]: [run 52] docking
+[INFO] [1796515190.561905374] [patrol_node]: Docking...
+[INFO] [1796515209.493922738] [patrol_node]: Dock succeeded
+[INFO] [1796515209.494504080] [patrol_node]: [run 52] done

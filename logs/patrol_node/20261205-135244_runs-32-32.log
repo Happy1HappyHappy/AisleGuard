@@ -1,0 +1,10 @@
+[WARN] [1796507389.348601724] [rcl.logging_rosout]: Publisher already registered for node name: 'patrol_node'. If this is due to multiple nodes with the same name then all logs for the logger named 'patrol_node' will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[INFO] [1796507389.421085295] [patrol_node]: Aisle Guard patrol_node ready (commands on /patrol/command, status on /patrol/status, depth on, docking on)
+[INFO] [1796507398.707666062] [patrol_node]: static map received (268x499 @ 0.050 m)
+[INFO] [1796507470.521751846] [patrol_node]: [run 32] starting
+[INFO] [1796507472.948868421] [patrol_node]: [run 32] dock check ok: dock pose confirmed (off by 0.01 m, 0.0°)
+[INFO] [1796507472.949239370] [patrol_node]: [run 32] starting (dock pose confirmed (off by 0.01 m, 0.0°))
+[INFO] [1796507472.949684198] [patrol_node]: Publishing Initial Pose
+[INFO] [1796507472.956976890] [patrol_node]: [run 32] starting (waiting for amcl to be active)
+[ERROR] [1796507562.993404678] [patrol_node]: [run 32] did not leave the dock: Nav2 not ready after 90 s: waiting for amcl to be active (is localization running with the map?)
+[INFO] [1796507562.993767302] [patrol_node]: [run 32] failed (did not leave the dock: Nav2 not ready after 90 s: waiting for amcl to be active (is localization running with the map?))

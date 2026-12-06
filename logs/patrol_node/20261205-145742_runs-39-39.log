@@ -1,0 +1,11 @@
+[WARN] [1796511357.157737720] [rcl.logging_rosout]: Publisher already registered for node name: 'patrol_node'. If this is due to multiple nodes with the same name then all logs for the logger named 'patrol_node' will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[INFO] [1796511357.229637122] [patrol_node]: Aisle Guard patrol_node ready (commands on /patrol/command, status on /patrol/status, depth off, docking on)
+[INFO] [1796511368.131604438] [patrol_node]: static map received (268x499 @ 0.050 m)
+[INFO] [1796511385.501881258] [patrol_node]: [run 39] starting
+[INFO] [1796511387.831756428] [patrol_node]: [run 39] dock check corrected: the marked dock is 0.04 m and 11.0° from where the robot really is; using the measured pose for this run
+[INFO] [1796511387.832138641] [patrol_node]: [run 39] starting (the marked dock is 0.04 m and 11.0° from where the robot really is; using the measured pose for this run)
+[INFO] [1796511387.832615191] [patrol_node]: Publishing Initial Pose
+[INFO] [1796511387.839952731] [patrol_node]: [run 39] starting (waiting for amcl to be active)
+[INFO] [1796511387.937432999] [patrol_node]: [run 39] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796511460.669828450] [patrol_node]: [run 39] cancel requested
+[INFO] [1796511460.671669271] [patrol_node]: [run 39] cancelled (cancelled before leaving the dock)

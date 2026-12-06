@@ -1,0 +1,20 @@
+INFO:     Started server process [24563]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO aisle_guard.rosbridge: rosbridge connected (ws://localhost:9090)
+INFO:     127.0.0.1:55256 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55264 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55272 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55286 - "GET /api/maps HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55288 - "GET /api/events?unacked=true HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55302 - "GET /api/maps/1/image HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55312 - "GET /api/maps/1/floorplan HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:55344 - "GET /api/runs?map_id=1 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55328 - "GET /api/maps/1/areas HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55336 - "GET /api/maps/1/checkpoints HTTP/1.1" 200 OK
+INFO aisle_guard.rosbridge: rosbridge disconnected (ws://localhost:9090)
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [24563]
