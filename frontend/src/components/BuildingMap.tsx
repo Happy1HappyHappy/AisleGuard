@@ -52,6 +52,9 @@ interface Props {
   highlightAreaId?: number | null;
   /** Map-frame point to mark in orange (where the obstruction was found). */
   hit?: { x: number; y: number } | null;
+  /** LiDAR points to draw (map frame): the whole scan, and the ones inside the zone. */
+  scan?: XY[];
+  scanInside?: XY[];
   /** Zoom to these zones instead of everything on the map. */
   focusAreaIds?: number[];
   aspect?: number;
@@ -82,6 +85,8 @@ export function BuildingMap({
   showFov,
   highlightAreaId,
   hit,
+  scan,
+  scanInside,
   focusAreaIds,
   aspect = 16 / 10,
   ariaLabel,
@@ -204,6 +209,15 @@ export function BuildingMap({
                 strokeDasharray={`${k * 0.35} ${k * 0.3}`}
               />
             ))}
+
+      {scan?.map(([x, y], i) => {
+        const [u, v] = px(x, y);
+        return <circle key={`s${i}`} cx={u} cy={v} r={k * 0.13} className="bm-scan" />;
+      })}
+      {scanInside?.map(([x, y], i) => {
+        const [u, v] = px(x, y);
+        return <circle key={`i${i}`} cx={u} cy={v} r={k * 0.2} className="bm-scan-inside" />;
+      })}
 
       {map.dock_pose && !focusAreaIds?.length && <DockMark pose={map.dock_pose} px={px} k={k} />}
 

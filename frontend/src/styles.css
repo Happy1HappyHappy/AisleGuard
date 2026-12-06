@@ -1170,6 +1170,27 @@ input[type='radio'] {
 .bm-chip-orange text {
   fill: var(--orange-ink);
 }
+.bm-scan {
+  fill: #5ee1ff;
+  opacity: 0.85;
+}
+.bm-scan-inside {
+  fill: var(--orange);
+}
+.result-seen summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--blue);
+  font-weight: 600;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+.result-seen-body {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
 .bm-hit-glow {
   fill: rgba(255, 122, 26, 0.3);
 }

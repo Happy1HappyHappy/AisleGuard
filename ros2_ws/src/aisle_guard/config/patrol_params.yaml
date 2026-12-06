@@ -12,6 +12,7 @@
     # adds a prefix, e.g. /robot1/scan).
     rgb_topic: /oakd/rgb/preview/image_raw
     rgb_info_topic: /oakd/rgb/preview/camera_info
+    rgb_compressed: true         # use <rgb_topic>/compressed (JPEG): raw is ~6 MB/s
     # The TurtleBot 4 OAK-D may publish RGB only by default. To get depth, change the
     # OAK-D pipeline in the turtlebot4 oakd config (e.g. an RGBD pipeline) and check the
     # actual depth topic name; lower the resolution / rate if the bandwidth is too high.
@@ -20,6 +21,9 @@
     depth_info_topic: /oakd/stereo/camera_info
     map_topic: /map
     dock_status_topic: /dock_status
+    odom_topic: /odom            # only for the health log (odometry rate)
+    cmd_vel_topic: /cmd_vel      # health log: commanded velocity (TwistStamped on Jazzy)
+    hazard_topic: /hazard_detection  # health log: Create 3 hazards (BACKUP_LIMIT, BUMP, ...)
 
     # ---------------------------------------------------------------- frames / TF
     map_frame: map
@@ -75,7 +79,9 @@
     early_clear: true            # stop at N s if no frame was occupied at all
 
     # ---------------------------------------------------------------- depth check
-    depth_enabled: true
+    # Off: this robot's OAK-D publishes no depth image (only /oakd/stereo/camera_info,
+    # checked 2026-12-05), and raw depth over Wi-Fi would saturate the link anyway.
+    depth_enabled: false
     depth_max_rate: 5.0          # Hz, depth frames processed at most this often
     depth_stride: 4              # use every 4th pixel in x and y
     depth_z_min: 0.3             # m
@@ -97,5 +103,30 @@
 
     # ---------------------------------------------------------------- photo
     photo_wait_s: 1.0            # wait this long for a fresh RGB frame
+
+    # ---------------------------------------------------------------- camera
+    # Subscribe to the camera images only while at a checkpoint. Raw images streamed all the
+    # time (~7 MB/s) saturate the Wi-Fi link when ROS runs on a laptop, and then discovery
+    # and service replies get lost. Set false when patrol_node runs on the robot itself.
+    camera_on_demand: true
+    report_scan_points: 360      # LiDAR points per checkpoint result, for the dashboard
+    camera_wait_s: 5.0           # after subscribing, wait this long for the first frames
     photo_jpeg_quality: 85
     draw_overlay: true
+
+    # ---------------------------------------------------------------- health log
+    # One "health [...]" line before driving to each checkpoint, before and after each
+    # photo, before returning, every health_drive_period_s while driving and when a goal
+    # fails: rate/age of scan, odom, dock_status, camera topics; age of the latest TF;
+    # Wi-Fi rx/tx; 1-min load; robot pose; mean /cmd_vel vs. how far the robot moved in the
+    # window; Create 3 hazards. Logged as a warning (with PROBLEMS: ...) when something is off.
+    health_log: true
+    health_window_s: 5.0         # s, rates are averaged over this window
+    health_drive_period_s: 10.0  # s between lines while driving (0 = off)
+    health_iface: ''             # network interface; '' = first wireless one
+    health_scan_min_hz: 3.0
+    health_odom_min_hz: 5.0
+    health_camera_min_hz: 1.0    # judged only while the cameras are subscribed
+    health_tf_max_age: 0.5       # s; includes any robot / laptop clock offset
+    health_net_warn_mbps: 3.0    # MB/s received
+    health_load_warn: 0.0        # 1-min load; 0 = number of CPUs

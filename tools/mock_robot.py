@@ -166,6 +166,7 @@ class MockRobot:
 
                 if mode == "setup":
                     await asyncio.to_thread(self.upload_reference, backend, cp, run_id)
+                    await asyncio.to_thread(self.upload_observation_photo, backend, cp, run_id, False)
                     await self.publish_status(state="observing", result="captured", **common)
                     continue
 
@@ -184,6 +185,8 @@ class MockRobot:
                         "detected_by": by, "location": location, "observe_s": 3.0,
                     })
                     await asyncio.to_thread(self.upload_event, backend, cp, run_id, detail)
+                detail.update(self.fake_scan(cp, detail.get("location") if detail["lidar_points"] else None))
+                await asyncio.to_thread(self.upload_observation_photo, backend, cp, run_id, obstructed)
                 await self.publish_status(state="observing",
                                           result="obstructed" if obstructed else "clear",
                                           detail=detail, **common)
@@ -215,6 +218,35 @@ class MockRobot:
         cy = sum(p[1] for p in poly) / len(poly)
         return {"x": round(cx + self.rng.uniform(-0.15, 0.15), 3),
                 "y": round(cy + self.rng.uniform(-0.15, 0.15), 3)}
+
+    def fake_scan(self, cp: dict[str, Any], hit: dict[str, float] | None) -> dict[str, Any]:
+        """A LiDAR-like ring around the viewing pose (a wall just past the zone), plus a
+        cluster at `hit` when the LiDAR saw the obstruction."""
+        pose = cp["pose"]
+        poly = cp["area"]["polygon"]
+        cx = sum(p[0] for p in poly) / len(poly)
+        cy = sum(p[1] for p in poly) / len(poly)
+        radius = math.hypot(cx - pose["x"], cy - pose["y"]) + 1.0
+        scan = []
+        for i in range(360):
+            a = 2 * math.pi * i / 360
+            r = radius + self.rng.uniform(-0.03, 0.03)
+            scan.append([round(pose["x"] + r * math.cos(a), 2), round(pose["y"] + r * math.sin(a), 2)])
+        inside = []
+        if hit is not None:
+            inside = [[round(hit["x"] + self.rng.uniform(-0.1, 0.1), 2),
+                       round(hit["y"] + self.rng.uniform(-0.1, 0.1), 2)] for _ in range(12)]
+        return {"scan": scan + inside, "scan_inside": inside,
+                "robot_pose": {"x": pose["x"], "y": pose["y"], "yaw": pose["yaw"]}}
+
+    def upload_observation_photo(self, backend: str, cp: dict[str, Any], run_id: int, obstructed: bool) -> None:
+        photo = self.photo(f"Aisle Guard mock - {cp['area']['name']}", obstructed)
+        try:
+            r = requests.post(f"{backend}/api/runs/{run_id}/checkpoints/{cp['id']}/photo",
+                              files={"photo": ("observation.jpg", photo, "image/jpeg")}, timeout=5)
+            log.info("checkpoint photo upload -> %s", r.status_code)
+        except requests.RequestException as exc:
+            log.warning("checkpoint photo upload failed: %s", exc)
 
     def photo(self, title: str, obstructed: bool) -> bytes:
         image = Image.new("RGB", (640, 400), (205, 200, 190))

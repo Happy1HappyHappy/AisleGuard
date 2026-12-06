@@ -55,6 +55,11 @@ Start a run:
 }
 ```
 
+The backend resends the same start command every `AISLE_GUARD_COMMAND_RESEND` seconds
+until the first `/patrol/status` for that run arrives (a command published before
+rosbridge and `patrol_node` have discovered each other is lost). The robot starts each
+`run_id` once and ignores repeats.
+
 - `mode`: `"patrol"` (detect obstructions) or `"setup"` (only capture a reference photo
   at every checkpoint, no detection).
 - `dock_pose`: the robot pose **while docked** (robot facing the dock). The robot uses it
@@ -122,6 +127,10 @@ Published on every state change and once per finished checkpoint.
   is enabled but no depth frame arrived.
   The robot also sends `lidar_frames`, `depth_frames` and, when TF lookups failed,
   `lidar_tf_failures` / `depth_tf_failures`. Receivers must keep unknown keys.
+  For the dashboard's "What the robot saw" view it also sends `scan` (the last LiDAR
+  frame, map frame, `[[x, y], ...]`, at most `report_scan_points`, rounded to 1 cm),
+  `scan_inside` (the in-zone points of the frame that had the most of them) and
+  `robot_pose` (`{x, y, yaw}`, where the robot really was while observing).
   If no LiDAR frame was processed during the observation, the result is `"error"` (never a
   silent `"clear"`).
 - A `start` received while another run is active is answered with `state: "failed"` under
@@ -207,6 +216,13 @@ dashboard WebSocket.
 | `run_id` | text, optional   |
 
 Response `200` with the updated checkpoint.
+
+### `POST /api/runs/{run_id}/checkpoints/{checkpoint_id}/photo` — photo at a checkpoint
+
+The camera photo (zone drawn in) taken while observing, for every result except
+`unreachable`, before the result is published. Field `photo` (image/jpeg). Response `201`
+`{"photo_url": "/api/runs/12/checkpoints/3/photo"}`; `404` for an unknown run. A second
+upload for the same run and checkpoint replaces the first.
 
 ---
 
@@ -358,6 +374,7 @@ dock pose, legs only join the checkpoints; with no checkpoints, `legs` is empty.
 | `GET /api/runs?map_id=` | | `Run[]`, newest first |
 | `GET /api/runs/{run_id}` | | `Run` with `results` |
 | `POST /api/runs/{run_id}/cancel` | | `Run` |
+| `GET /api/runs/{run_id}/checkpoints/{checkpoint_id}/photo` | | JPEG, 404 if none |
 
 `POST /api/runs` returns `409` if another run is still active, `400` if the map has no
 dock pose or no checkpoint with a pose, and `503` if rosbridge is not connected.
@@ -388,9 +405,12 @@ CheckpointResult = {
   "result": "obstructed",
   "detail": {...},
   "created_at": "...",
-  "ground_truth": {"obstructed": true, "x": 1.5, "y": 0.8, "note": "box"}
+  "ground_truth": {"obstructed": true, "x": 1.5, "y": 0.8, "note": "box"},
+  "photo_url": "/api/runs/12/checkpoints/3/photo"
 }
 ```
+
+`photo_url` is the photo the robot took at that checkpoint in that run, or `null`.
 
 Before the robot answers, a new run has `state: "pending"`. `dock_check` is the robot's
 dock check for this run (§1.2), or `null` if it did not run one.

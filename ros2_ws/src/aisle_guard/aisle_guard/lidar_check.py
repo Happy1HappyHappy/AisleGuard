@@ -77,6 +77,19 @@ def count_in_area(points_map: np.ndarray, area_mask: AreaMask,
     return int(len(inside)), inside
 
 
+def points_for_report(points: Optional[np.ndarray], max_points: int,
+                      decimals: int = 2) -> List[List[float]]:
+    """(N, 2) map-frame points -> at most `max_points` of them (evenly spaced), rounded, as
+    JSON-ready [[x, y], ...] for the run result (the dashboard draws them)."""
+    if points is None:
+        return []
+    pts = np.asarray(points, dtype=float).reshape(-1, 2)
+    pts = pts[np.all(np.isfinite(pts), axis=1)]
+    if len(pts) > max_points > 0:
+        pts = pts[np.linspace(0, len(pts) - 1, max_points).astype(int)]
+    return np.round(pts, decimals).tolist()
+
+
 @dataclass
 class _Frame:
     t: float

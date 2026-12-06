@@ -114,6 +114,16 @@ CREATE TABLE IF NOT EXISTS floorplans (
     updated_at TEXT NOT NULL
 );
 
+-- The camera photo the robot took at a checkpoint during a run (any result, not only
+-- obstructions), keyed by run and checkpoint so it can arrive before the result itself.
+CREATE TABLE IF NOT EXISTS observation_photos (
+    run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    checkpoint_id INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (run_id, checkpoint_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_results_run ON results(run_id);
 CREATE INDEX IF NOT EXISTS idx_events_run ON events(run_id);
 """

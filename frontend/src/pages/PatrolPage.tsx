@@ -6,7 +6,8 @@ import { elapsedMs, fmt, formatDuration, formatTime, pct, plural } from '../lib/
 import { paths } from '../lib/router';
 import { lastResults } from '../lib/summary';
 import { useWsMessages } from '../lib/ws';
-import { Banner, Empty, MapTabs, PageHeader, Tag, resultTone, type Tone } from '../components/ui';
+import { Banner, Empty, MapTabs, PageHeader, Photo, Tag, resultTone, type Tone } from '../components/ui';
+import { BuildingMap } from '../components/BuildingMap';
 import { dockCheckLine } from '../components/DockCheck';
 
 interface Props {
@@ -338,6 +339,7 @@ export function PatrolPage({ map, maps, bridgeConnected }: Props) {
                   {detail.results.map((res) => (
                     <li key={res.id}>
                       <ResultRow result={res} />
+                      {res.result !== 'unreachable' && <WhatRobotSaw result={res} map={map} areas={areas} />}
                       {detail.mode === 'patrol' && <GroundTruthForm key={res.id} result={res} onSaved={onResultSaved} />}
                     </li>
                   ))}
@@ -376,6 +378,54 @@ function ResultRow({ result }: { result: CheckpointResult }) {
       </div>
       {parts.length > 0 && <p className="muted small">{parts.join(' · ')}</p>}
     </div>
+  );
+}
+
+/** The camera photo and the LiDAR points the robot judged this checkpoint by. */
+function WhatRobotSaw({ result, map, areas }: { result: CheckpointResult; map: MapMeta | null; areas: SafeArea[] }) {
+  const d = result.detail ?? {};
+  const area = areas.find((a) => a.id === result.area_id) ?? null;
+  const scan = d.scan ?? [];
+  const inside = d.scan_inside ?? [];
+  const pose = d.robot_pose ?? area?.checkpoint?.pose ?? null;
+  if (!result.photo_url && scan.length === 0) return null;
+  return (
+    <details className="result-seen">
+      <summary>What the robot saw</summary>
+      <div className="result-seen-body">
+        <Photo
+          url={api.apiUrl(result.photo_url ?? null)}
+          label={`Camera photo at ${result.area_name}`}
+          caption={<>Camera, with the zone drawn in</>}
+        />
+        {map && area && map.id === area.map_id ? (
+          <figure className="photo">
+            <div className="navy-frame">
+              <BuildingMap
+                map={map}
+                areas={[area]}
+                checkpoints={area.checkpoint ? [area.checkpoint] : []}
+                status={area.checkpoint ? new Map([[area.checkpoint.id, 'target']]) : undefined}
+                robot={pose ? { pose } : null}
+                highlightAreaId={area.id}
+                hit={d.location ?? null}
+                scan={scan}
+                scanInside={inside}
+                focusAreaIds={[area.id]}
+                aspect={4 / 3}
+                ariaLabel={`Top view of ${result.area_name}: LiDAR points from the checkpoint, the zone and the robot`}
+              />
+            </div>
+            <figcaption>
+              LiDAR: {scan.length ? `${scan.length} points of the last scan (blue)` : 'no scan recorded'}
+              {inside.length ? `, ${inside.length} inside the zone (orange)` : ', none inside the zone'}
+            </figcaption>
+          </figure>
+        ) : (
+          <p className="muted small">The zone of this result is no longer on the map.</p>
+        )}
+      </div>
+    </details>
   );
 }
 

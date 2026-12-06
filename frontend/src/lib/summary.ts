@@ -48,6 +48,7 @@ export function summarize(map: MapMeta, areas: SafeArea[], runs: Run[], latest: 
     let s: CpStatus = 'pending';
     if (r?.result === 'clear') s = 'clear';
     else if (r?.result === 'obstructed') s = 'blocked';
+    // 'unreachable' (never got there) and 'error' (got there, but the check failed): not checked
     else if (r && r.result !== 'captured') s = 'unreachable';
     if (s === 'pending' && active && active.id === latest?.id && active.checkpoint_id === c.id) s = 'target';
     status.set(c.id, s);

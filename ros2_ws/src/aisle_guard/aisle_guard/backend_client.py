@@ -44,6 +44,13 @@ class BackendClient:
         files = {'photo': ('reference.jpg', photo, 'image/jpeg')}
         return self._post(f'/api/checkpoints/{int(checkpoint_id)}/reference_photo', data, files)
 
+    def post_observation_photo(self, run_id: int, checkpoint_id: int, photo: bytes
+                               ) -> Optional[Dict[str, Any]]:
+        """POST /api/runs/{run}/checkpoints/{cp}/photo: the photo taken at a checkpoint."""
+        files = {'photo': ('observation.jpg', photo, 'image/jpeg')}
+        return self._post(f'/api/runs/{int(run_id)}/checkpoints/{int(checkpoint_id)}/photo',
+                          {}, files)
+
     # ---- internals -------------------------------------------------------------------
     def _warn(self, msg: str) -> None:
         fn = getattr(self.log, 'warning', None) or getattr(self.log, 'warn', None)

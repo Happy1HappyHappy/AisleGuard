@@ -195,7 +195,7 @@ export function OverviewPage({ maps, bridge }: { maps: MapMeta[]; bridge: Bridge
             {totals.unreachable > 0 && (
               <li>
                 <span className="sw sw-warn" />
-                Couldn't reach {totals.unreachable}
+                Not checked {totals.unreachable}
               </li>
             )}
             <li>
@@ -348,7 +348,7 @@ function BuildingCard({ s, withRobot }: { s: MapSummary; withRobot: boolean }) {
   if (active) badge = { text: active.mode === 'setup' ? 'Setup run' : 'Patrolling', tone: 'light' };
   else if (counts.blocked > 0) badge = { text: `${counts.blocked} blocked`, tone: 'orange' };
   else if (!latest) badge = { text: 'Not patrolled yet', tone: 'muted' };
-  else if (counts.unreachable > 0) badge = { text: `${counts.unreachable} not reached`, tone: 'amber' };
+  else if (counts.unreachable > 0) badge = { text: `${counts.unreachable} not checked`, tone: 'amber' };
   else if (counts.pending > 0) badge = { text: 'Standby', tone: 'muted' };
   else badge = { text: 'All clear', tone: 'sky' };
 

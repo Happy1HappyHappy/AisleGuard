@@ -81,6 +81,12 @@ export interface ResultDetail {
   observe_s?: number;
   floor_fit?: string;
   docked?: boolean;
+  /** Last LiDAR frame at the checkpoint, map frame [[x, y], ...]. */
+  scan?: [number, number][];
+  /** LiDAR points counted inside the zone (frame with the most of them). */
+  scan_inside?: [number, number][];
+  /** Where the robot really was while observing (map frame). */
+  robot_pose?: { x: number; y: number; yaw: number };
   [key: string]: unknown;
 }
 
@@ -102,6 +108,8 @@ export interface CheckpointResult {
   detail: ResultDetail;
   created_at: string;
   ground_truth: GroundTruth | null;
+  /** Camera photo taken at this checkpoint in this run (any result). */
+  photo_url?: string | null;
 }
 
 export interface Run {
