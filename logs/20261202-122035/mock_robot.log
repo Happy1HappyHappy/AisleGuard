@@ -1,0 +1,8 @@
+12:20:35 websockets.server: server listening on 127.0.0.1:9090
+12:20:35 mock_robot: mock rosbridge + robot listening on ws://localhost:9090
+12:20:36 websockets.server: connection open
+12:20:36 mock_robot: client connected from ('127.0.0.1', 46252)
+12:20:40 websockets.server: server closing
+12:20:40 websockets.server: connection closed
+12:20:40 mock_robot: client disconnected
+12:20:40 websockets.server: server closed

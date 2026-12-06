@@ -1,0 +1,73 @@
+[WARN] [1796509419.225628218] [rcl.logging_rosout]: Publisher already registered for node name: 'patrol_node'. If this is due to multiple nodes with the same name then all logs for the logger named 'patrol_node' will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[INFO] [1796509419.297582148] [patrol_node]: Aisle Guard patrol_node ready (commands on /patrol/command, status on /patrol/status, depth off, docking on)
+[INFO] [1796509431.533263739] [patrol_node]: static map received (268x499 @ 0.050 m)
+[INFO] [1796509432.513705173] [patrol_node]: [run 36] starting
+[INFO] [1796509434.766745115] [patrol_node]: [run 36] dock check corrected: the marked dock is 0.05 m and 11.5° from where the robot really is; using the measured pose for this run
+[INFO] [1796509434.767097647] [patrol_node]: [run 36] starting (the marked dock is 0.05 m and 11.5° from where the robot really is; using the measured pose for this run)
+[INFO] [1796509434.767524048] [patrol_node]: Publishing Initial Pose
+[INFO] [1796509434.775206517] [patrol_node]: [run 36] starting (waiting for amcl to be active)
+[INFO] [1796509435.446361953] [patrol_node]: [run 36] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796509524.441595848] [patrol_node]: [run 36] Nav2 is active
+[INFO] [1796509524.441887316] [patrol_node]: [run 36] undocking
+[INFO] [1796509524.442045954] [patrol_node]: Undocking...
+[INFO] [1796509531.290624782] [patrol_node]: Undock succeeded
+[INFO] [1796509531.292823235] [patrol_node]: [run 36] navigating checkpoint=16
+[INFO] [1796509531.295244055] [patrol_node]: Navigating to goal: 1.527 -1.026...
+[INFO] [1796509541.438913996] [patrol_node]: [run 36] observing checkpoint=16
+[INFO] [1796509545.692946901] [patrol_node]: [run 36] observing result=clear checkpoint=16
+[INFO] [1796509545.697893891] [patrol_node]: [run 36] returning
+[INFO] [1796509545.699303370] [patrol_node]: Navigating to goal: -0.09083527260786542 -0.46218841838086056...
+[INFO] [1796509584.386572688] [patrol_node]: [run 36] cancel requested
+[INFO] [1796509585.863700776] [patrol_node]: [run 36] cancel requested
+[INFO] [1796509586.370520219] [patrol_node]: [run 36] cancel requested
+[INFO] [1796509616.878314898] [patrol_node]: [run 36] docking
+[INFO] [1796509616.879666670] [patrol_node]: Docking...
+[INFO] [1796509634.843949375] [patrol_node]: Dock succeeded
+[INFO] [1796509634.844410984] [patrol_node]: [run 36] done
+[INFO] [1796509757.260203514] [patrol_node]: [run 37] starting
+[INFO] [1796509758.594310613] [patrol_node]: [run 37] dock check corrected: the marked dock is 0.02 m and 12.0° from where the robot really is; using the measured pose for this run
+[INFO] [1796509758.594747275] [patrol_node]: [run 37] starting (the marked dock is 0.02 m and 12.0° from where the robot really is; using the measured pose for this run)
+[INFO] [1796509758.595053331] [patrol_node]: Publishing Initial Pose
+[INFO] [1796509758.595840222] [patrol_node]: [run 37] starting (waiting for amcl to be active)
+[INFO] [1796509758.597271807] [patrol_node]: [run 37] starting (waiting for AMCL to have a pose)
+[INFO] [1796509758.737346362] [patrol_node]: [run 37] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796509758.737915533] [patrol_node]: [run 37] Nav2 is active
+[INFO] [1796509758.738187866] [patrol_node]: [run 37] undocking
+[INFO] [1796509758.738355672] [patrol_node]: Undocking...
+[INFO] [1796509764.451758901] [patrol_node]: Undock succeeded
+[INFO] [1796509764.453688302] [patrol_node]: [run 37] navigating checkpoint=16
+[INFO] [1796509764.454399431] [patrol_node]: Navigating to goal: 1.527 -1.026...
+[INFO] [1796509774.466292557] [patrol_node]: [run 37] observing checkpoint=16
+[INFO] [1796509780.694341349] [patrol_node]: [run 37] observing result=clear checkpoint=16
+[INFO] [1796509780.698929496] [patrol_node]: [run 37] returning
+[INFO] [1796509780.702093261] [patrol_node]: Navigating to goal: -0.11573212136923205 -0.47336027213978404...
+[WARN] [1796509902.040558491] [patrol_node]: navigation timed out after 120.0 s
+[INFO] [1796509902.162738468] [patrol_node]: Canceling current task.
+[WARN] [1796509902.166864268] [patrol_node]: pre-dock pose not reached; trying to dock anyway
+[INFO] [1796509902.170577421] [patrol_node]: [run 37] docking
+[INFO] [1796509902.173072770] [patrol_node]: Docking...
+[INFO] [1796509919.017290518] [patrol_node]: Goal with failed with status code: 4
+[INFO] [1796509919.032435441] [patrol_node]: [run 37] done (returned but docking did not succeed)
+[INFO] [1796510292.500995967] [patrol_node]: [run 38] starting
+[INFO] [1796510293.253013222] [patrol_node]: [run 38] dock check corrected: the marked dock is 0.01 m and 11.0° from where the robot really is; using the measured pose for this run
+[INFO] [1796510293.253434987] [patrol_node]: [run 38] starting (the marked dock is 0.01 m and 11.0° from where the robot really is; using the measured pose for this run)
+[INFO] [1796510293.253761943] [patrol_node]: Publishing Initial Pose
+[INFO] [1796510293.254586137] [patrol_node]: [run 38] starting (waiting for amcl to be active)
+[INFO] [1796510293.256511736] [patrol_node]: [run 38] starting (waiting for Nav2 (bt_navigator) to be active)
+[INFO] [1796510293.258673552] [patrol_node]: [run 38] Nav2 is active
+[INFO] [1796510293.259024423] [patrol_node]: [run 38] undocking
+[INFO] [1796510293.259320401] [patrol_node]: Undocking...
+[INFO] [1796510299.643471671] [patrol_node]: Undock succeeded
+[INFO] [1796510299.646392738] [patrol_node]: [run 38] navigating checkpoint=17
+[INFO] [1796510299.648864858] [patrol_node]: Navigating to goal: 0.34 -0.657...
+[INFO] [1796510305.756978174] [patrol_node]: [run 38] observing checkpoint=17
+[INFO] [1796510312.756213126] [patrol_node]: [run 38] observing result=clear checkpoint=17
+[INFO] [1796510312.757890358] [patrol_node]: [run 38] returning
+[INFO] [1796510312.758672983] [patrol_node]: Navigating to goal: -0.13592800331071095 -0.4609720764120997...
+[WARN] [1796510432.953821351] [patrol_node]: navigation timed out after 120.0 s
+[INFO] [1796510432.955331308] [patrol_node]: Canceling current task.
+[WARN] [1796510432.956299323] [patrol_node]: pre-dock pose not reached; trying to dock anyway
+[INFO] [1796510432.956575784] [patrol_node]: [run 38] docking
+[INFO] [1796510432.956739643] [patrol_node]: Docking...
+[INFO] [1796510449.166775123] [patrol_node]: Goal with failed with status code: 4
+[INFO] [1796510449.167107559] [patrol_node]: [run 38] done (returned but docking did not succeed)

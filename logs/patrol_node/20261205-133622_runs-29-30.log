@@ -1,0 +1,15 @@
+[WARN] [1796506098.017180128] [rcl.logging_rosout]: Publisher already registered for node name: 'patrol_node'. If this is due to multiple nodes with the same name then all logs for the logger named 'patrol_node' will go out over the existing publisher. As soon as any node with that name is destructed it will unregister the publisher, preventing any further logs for that name from being published on the rosout topic.
+[INFO] [1796506098.098226475] [patrol_node]: Aisle Guard patrol_node ready (commands on /patrol/command, status on /patrol/status, depth on, docking on)
+[INFO] [1796506124.306394240] [patrol_node]: static map received (268x499 @ 0.050 m)
+[INFO] [1796506268.219937684] [patrol_node]: [run 29] starting
+[INFO] [1796506270.813341896] [patrol_node]: [run 29] dock check failed: the LiDAR scan does not match the map near the marked dock (best fit 72% within 0.5 m / 20°); the dock is probably marked further off than that, or the map is out of date. Fix the dock pose on the map and start again.
+[ERROR] [1796506270.813626117] [patrol_node]: [run 29] dock check failed: the LiDAR scan does not match the map near the marked dock (best fit 72% within 0.5 m / 20°); the dock is probably marked further off than that, or the map is out of date. Fix the dock pose on the map and start again.
+[INFO] [1796506270.813993587] [patrol_node]: [run 29] failed (did not leave the dock: the LiDAR scan does not match the map near the marked dock (best fit 72% within 0.5 m / 20°); the dock is probably marked further off than that, or the map is out of date. Fix the dock pose on the map and start again.)
+[INFO] [1796506486.788832191] [patrol_node]: [run 30] starting
+[INFO] [1796506490.243105420] [patrol_node]: [run 30] dock check ok: dock pose confirmed (off by 0.01 m, 0.0°)
+[INFO] [1796506490.243463229] [patrol_node]: [run 30] starting (dock pose confirmed (off by 0.01 m, 0.0°))
+[INFO] [1796506490.243921940] [patrol_node]: Publishing Initial Pose
+[INFO] [1796506490.253963339] [patrol_node]: [run 30] starting (waiting for amcl to be active)
+[INFO] [1796506490.571313170] [patrol_node]: [run 30] starting (waiting for Nav2 (bt_navigator) to be active)
+[ERROR] [1796506580.780544539] [patrol_node]: [run 30] did not leave the dock: Nav2 not ready after 90 s: waiting for Nav2 (bt_navigator) to be active (is nav2.launch.py running?)
+[INFO] [1796506580.783683171] [patrol_node]: [run 30] failed (did not leave the dock: Nav2 not ready after 90 s: waiting for Nav2 (bt_navigator) to be active (is nav2.launch.py running?))

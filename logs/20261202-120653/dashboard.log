@@ -1,0 +1,9 @@
+
+> aisle-guard-dashboard@0.1.0 dev
+> vite --host
+
+
+  VITE v5.4.21  ready in 131 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: http://10.245.131.104:5173/
